@@ -24,6 +24,14 @@ const requirePositiveInt = (value, field) => {
   }
 };
 
+const ADDRESS_PREFIX_RE = /^(г\.|ул\.)/i;
+
+const requireAddress = address => {
+  if (typeof address !== 'string' || !ADDRESS_PREFIX_RE.test(address.trim())) {
+    throw ApiError.badRequest('Адрес должен начинаться с «г.» или «ул.», например: г. Минск, ул. Независимости, 25');
+  }
+};
+
 const parseObjectId = value => {
   if (typeof value !== 'string' || !/^[a-f0-9]{24}$/i.test(value)) {
     throw ApiError.badRequest(`Некорректный ObjectId: ${value}`);
@@ -35,4 +43,6 @@ const queryString = value => (typeof value === 'string' && value.trim() !== '' ?
 
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-module.exports = { parseId, requireFields, requirePositiveInt, parseObjectId, queryString, escapeRegex };
+module.exports = {
+  parseId, requireFields, requirePositiveInt, requireAddress, parseObjectId, queryString, escapeRegex
+};

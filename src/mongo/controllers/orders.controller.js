@@ -3,7 +3,7 @@ const Cart = require('../models/Cart');
 const Product = require('../models/Product');
 const ApiError = require('../../utils/ApiError');
 const {
-  requireFields, requirePositiveInt, parseObjectId, queryString, escapeRegex
+  requireFields, requirePositiveInt, requireAddress, parseObjectId, queryString, escapeRegex
 } = require('../../utils/validators');
 
 const STATUSES = Order.STATUSES;
@@ -92,6 +92,7 @@ const checkout = async (req, res) => {
   requireFields(req.body, ['customer']);
   const customer = { email: req.user.email, ...pickCustomer(req.body.customer) };
   requireFields(customer, ['name', 'email', 'address']);
+  requireAddress(customer.address);
 
   const cart = await Cart.findOne({ userId: req.user.id });
   if (!cart || cart.items.length === 0) throw ApiError.badRequest('Корзина пуста, заказ не может быть создан');
@@ -133,6 +134,7 @@ const replace = async (req, res) => {
   requireFields(req.body, ['customer', 'items', 'status']);
   const customer = pickCustomer(req.body.customer);
   requireFields(customer, ['name', 'email', 'address']);
+  requireAddress(customer.address);
   requireStatus(req.body.status);
   const items = parseItems(req.body.items);
 

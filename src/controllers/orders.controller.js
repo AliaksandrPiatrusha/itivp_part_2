@@ -3,7 +3,7 @@ const cart = require('../models/cart.model');
 const products = require('../models/products.model');
 const notifier = require('../realtime/notifier');
 const ApiError = require('../utils/ApiError');
-const { parseId, requireFields } = require('../utils/validators');
+const { parseId, requireFields, requireAddress } = require('../utils/validators');
 
 const isAdmin = req => req.user.role === 'admin';
 
@@ -26,6 +26,7 @@ const checkout = async (req, res) => {
   requireFields(req.body, ['customer']);
   const customer = { email: req.user.email, ...req.body.customer };
   requireFields(customer, ['name', 'email', 'address']);
+  requireAddress(customer.address);
 
   const items = await cart.getItems(req.user.id);
   if (items.length === 0) throw ApiError.badRequest('Корзина пуста, заказ не может быть создан');
@@ -44,6 +45,7 @@ const replace = async (req, res) => {
   const id = parseId(req.params.id);
   requireFields(req.body, ['customer', 'items', 'status']);
   requireFields(req.body.customer, ['name', 'email', 'address']);
+  requireAddress(req.body.customer.address);
 
   const { items, status } = req.body;
   if (!Array.isArray(items) || items.length === 0) {
