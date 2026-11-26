@@ -14,7 +14,7 @@ export default function App() {
       <header className={`app-header ${user ? '' : 'app-header-centered'}`}>
         <div>
           <h1>Магазин одежды</h1>
-          {user && <p className="muted">Корзина и заказы · REST API + Socket.IO в реальном времени</p>}
+          {user && <p className="muted">Корзина и заказы</p>}
         </div>
         {user && (
           <div className="user-box">
