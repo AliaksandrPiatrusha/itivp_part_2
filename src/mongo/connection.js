@@ -3,6 +3,7 @@ const ApiError = require('../utils/ApiError');
 
 mongoose.set('strictQuery', true);
 mongoose.set('bufferCommands', false);
+if (process.env.MONGO_DEBUG === 'true') mongoose.set('debug', { color: false, shell: true });
 
 const connectMongo = uri => mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
 

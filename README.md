@@ -311,7 +311,13 @@ curl -i -X PATCH http://localhost:3000/api/orders/1/status \
 ### Подключение
 
 1. Создайте бесплатный кластер M0 в MongoDB Atlas, пользователя БД и разрешите доступ со своего IP
-   (Network Access). Либо установите MongoDB Community Edition локально.
+   (Network Access). Либо установите MongoDB Community Edition локально, либо запустите её
+   в Docker из файла `docker-compose.yml` (данные хранятся в томе `clothing-mongo-data`):
+
+   ```bash
+   docker compose up -d      # запустить MongoDB на порту 27017
+   docker compose down       # остановить (данные в томе сохраняются)
+   ```
 2. Добавьте строку подключения в `.env`:
 
    ```
