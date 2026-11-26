@@ -59,4 +59,9 @@ const remove = async id => {
 const decreaseStock = (id, quantity, transaction) =>
   Product.decrement('stock', { by: quantity, where: { id }, transaction });
 
-module.exports = { findAll, findById, findByIdForUpdate, create, replace, remove, decreaseStock };
+const findStocks = async ids => {
+  const rows = await Product.findAll({ where: { id: ids }, attributes: ['id', 'stock'] });
+  return rows.map(p => ({ id: p.id, stock: p.stock }));
+};
+
+module.exports = { findAll, findById, findByIdForUpdate, create, replace, remove, decreaseStock, findStocks };

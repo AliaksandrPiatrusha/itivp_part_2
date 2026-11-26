@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchProducts, getErrorMessage, isCanceled } from '../api';
 import { CATEGORIES, categoryLabel, formatPrice } from '../data/catalog';
 import useDebounce from '../hooks/useDebounce';
+import { useSocketEvent } from '../realtime/context';
 import validateItem, { quantityLimit } from '../utils/validateItem';
 
 const SEARCH_DEBOUNCE_MS = 400;
@@ -21,6 +22,13 @@ export default function CartForm({ onAdd, inCart = {} }) {
   const [size, setSize] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [error, setError] = useState(null);
+
+  useSocketEvent('products:stock', stocks => {
+    const byId = new Map(stocks.map(s => [s.id, s.stock]));
+    const withStock = p => (byId.has(p.id) ? { ...p, stock: byId.get(p.id) } : p);
+    setResult(prev => ({ ...prev, products: prev.products.map(withStock) }));
+    setSelected(prev => (prev ? withStock(prev) : prev));
+  });
 
   const debouncedSearch = useDebounce(search.trim(), SEARCH_DEBOUNCE_MS);
   const requestKey = `${debouncedSearch}|${category}|${reloadKey}`;

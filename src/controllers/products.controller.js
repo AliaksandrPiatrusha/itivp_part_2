@@ -1,4 +1,5 @@
 const products = require('../models/products.model');
+const notifier = require('../realtime/notifier');
 const ApiError = require('../utils/ApiError');
 const { parseId, requireFields } = require('../utils/validators');
 
@@ -77,6 +78,7 @@ const replace = async (req, res) => {
   const updated = await products.replace(id, validateBody(req.body));
   if (!updated) throw ApiError.notFound(`Товар с id=${id} не найден`);
   res.json({ data: updated });
+  notifier.toAll('products:stock', [{ id: updated.id, stock: updated.stock }]);
 };
 
 const remove = async (req, res) => {

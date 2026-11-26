@@ -5,7 +5,10 @@ mongoose.set('strictQuery', true);
 mongoose.set('bufferCommands', false);
 if (process.env.MONGO_DEBUG === 'true') mongoose.set('debug', { color: false, shell: true });
 
-const connectMongo = uri => mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
+const connectMongo = async uri => {
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
+  await Promise.all(Object.values(mongoose.models).map(model => model.createIndexes()));
+};
 
 const isConnected = () => mongoose.connection.readyState === 1;
 

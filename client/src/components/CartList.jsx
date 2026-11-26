@@ -5,6 +5,8 @@ import { quantityLimit } from '../utils/validateItem';
 import CartForm from './CartForm';
 import CartItemRow from './CartItemRow';
 import CartStats from './CartStats';
+import OrdersPanel from './OrdersPanel';
+import SupportChat from './SupportChat';
 
 const SORTS = {
   newest: { label: 'Сначала новые', compare: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) },
@@ -167,6 +169,13 @@ export default function CartList({ notify }) {
 
       <aside className="side-column">
         <CartStats stats={stats} isLoading={status !== 'ready'} isSyncing={isSyncing} onClear={handleClear} />
+        <OrdersPanel
+          notify={notify}
+          cartTotal={stats.total}
+          cartPositions={status === 'ready' && !isSyncing ? stats.positions : 0}
+          onCheckout={reload}
+        />
+        <SupportChat notify={notify} />
       </aside>
     </div>
   );

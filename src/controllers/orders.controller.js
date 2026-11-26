@@ -1,5 +1,7 @@
 const orders = require('../models/orders.model');
 const cart = require('../models/cart.model');
+const products = require('../models/products.model');
+const notifier = require('../realtime/notifier');
 const ApiError = require('../utils/ApiError');
 const { parseId, requireFields } = require('../utils/validators');
 
@@ -31,6 +33,11 @@ const checkout = async (req, res) => {
   const order = await orders.checkout({ userId: req.user.id, customer, items });
 
   res.status(201).location(`/api/orders/${order.id}`).json({ data: order });
+
+  notifier.toUserAndAdmins(order.userId, 'order:created', order);
+  products.findStocks(order.items.map(i => i.productId))
+    .then(stocks => notifier.toAll('products:stock', stocks))
+    .catch(err => console.error('Не удалось разослать остатки:', err.message));
 };
 
 const replace = async (req, res) => {
@@ -49,6 +56,7 @@ const replace = async (req, res) => {
   const updated = await orders.replace(id, { customer: req.body.customer, items, status });
   if (!updated) throw ApiError.notFound(`Заказ с id=${id} не найден`);
   res.json({ data: updated });
+  notifier.toUserAndAdmins(updated.userId, 'order:updated', updated);
 };
 
 const changeStatus = async (req, res) => {
@@ -60,6 +68,7 @@ const changeStatus = async (req, res) => {
   const updated = await orders.updateStatus(id, req.body.status);
   if (!updated) throw ApiError.notFound(`Заказ с id=${id} не найден`);
   res.json({ data: updated });
+  notifier.toUserAndAdmins(updated.userId, 'order:updated', updated);
 };
 
 const remove = async (req, res) => {
@@ -67,6 +76,7 @@ const remove = async (req, res) => {
   const deleted = await orders.remove(id);
   if (!deleted) throw ApiError.notFound(`Заказ с id=${id} не найден`);
   res.status(204).end();
+  notifier.toUserAndAdmins(deleted.userId, 'order:deleted', { id });
 };
 
 module.exports = { list, getOne, checkout, replace, changeStatus, remove };

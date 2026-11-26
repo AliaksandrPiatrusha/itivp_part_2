@@ -5,11 +5,16 @@ if (!process.env.JWT_SECRET) {
   process.exit(1);
 }
 
+const http = require('http');
 const app = require('./src/app');
 const { sequelize } = require('./src/db/models');
 const { connectMongo } = require('./src/mongo/connection');
+const { createSocketServer } = require('./src/realtime/socket');
 
 const PORT = process.env.PORT || 3000;
+
+const server = http.createServer(app);
+createSocketServer(server);
 
 if (process.env.MONGO_URI) {
   connectMongo(process.env.MONGO_URI)
@@ -21,8 +26,8 @@ if (process.env.MONGO_URI) {
 
 sequelize.authenticate()
   .then(() => {
-    app.listen(PORT, () => {
-      console.log(`Server running on http://localhost:${PORT}`);
+    server.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT} (REST + Socket.IO)`);
     });
   })
   .catch(err => {

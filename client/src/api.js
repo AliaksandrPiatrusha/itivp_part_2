@@ -61,6 +61,14 @@ export const deleteCartItem = id => api.delete(`/cart/items/${id}`).then(unwrap)
 export const clearCart = () => api.delete('/cart');
 
 
+export const fetchOrders = signal => api.get('/orders', { signal }).then(unwrap);
+export const checkoutOrder = customer => api.post('/orders', { customer }).then(unwrap);
+export const changeOrderStatus = (id, status) => api.patch(`/orders/${id}/status`, { status }).then(unwrap);
+
+
+export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || new URL(api.defaults.baseURL).origin;
+
+
 export const isCanceled = error => axios.isCancel(error);
 
 export const getStatus = error => error?.response?.status;

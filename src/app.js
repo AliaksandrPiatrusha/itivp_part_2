@@ -3,12 +3,9 @@ const cors = require('cors');
 const routes = require('./routes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
+const allowedOrigins = require('./utils/corsOrigins');
 
 const app = express();
-
-const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean)
-  : [/^http:\/\/(localhost|127\.0\.0\.1):\d+$/];
 
 app.use(cors({
   origin: allowedOrigins,

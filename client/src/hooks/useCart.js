@@ -9,6 +9,7 @@ import {
   isCanceled,
   updateCartItem
 } from '../api';
+import { useSocketEvent } from '../realtime/context';
 
 export default function useCart(notify) {
   const [items, setItems] = useState([]);
@@ -38,6 +39,11 @@ export default function useCart(notify) {
 
     return () => controller.abort();
   }, [reloadKey]);
+
+  useSocketEvent('products:stock', stocks => {
+    const byId = new Map(stocks.map(s => [s.id, s.stock]));
+    setItems(prev => prev.map(i => (byId.has(i.productId) ? { ...i, stock: byId.get(i.productId) } : i)));
+  });
 
   const reload = useCallback(() => {
     setStatus('loading');
