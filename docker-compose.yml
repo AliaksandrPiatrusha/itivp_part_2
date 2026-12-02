@@ -4,12 +4,9 @@
 # Переменные (${...}) берутся из файла .env рядом с этим файлом, см. .env.example.
 name: clothing-store
 
-x-registry: &registry
-  REGISTRY: ${REGISTRY:-docker.io/library}
-
 services:
   postgres:
-    image: ${REGISTRY:-docker.io/library}/postgres:16-alpine
+    image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-shop}
@@ -25,7 +22,7 @@ services:
       retries: 10
 
   mongo:
-    image: ${REGISTRY:-docker.io/library}/mongo:7
+    image: mongo:7
     restart: unless-stopped
     volumes:
       - mongodata:/data/db
@@ -41,7 +38,6 @@ services:
     build:
       context: .
       target: migrate
-      args: *registry
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-shop}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clothing_store}
       DB_SSL: "false"
@@ -56,7 +52,6 @@ services:
     build:
       context: .
       target: runtime
-      args: *registry
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-shop}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clothing_store}
@@ -76,9 +71,7 @@ services:
         condition: service_completed_successfully
 
   frontend:
-    build:
-      context: ./client
-      args: *registry
+    build: ./client
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-80}:80"

@@ -1,23 +1,20 @@
 # syntax=docker/dockerfile:1
 # Backend: Node.js + Express + Socket.IO (REST API магазина одежды).
-# REGISTRY позволяет брать базовые образы из зеркала, если Docker Hub недоступен,
-# например: docker build --build-arg REGISTRY=mirror.gcr.io/library .
-ARG REGISTRY=docker.io/library
 
 # 1. Все зависимости (включая dev: sequelize-cli нужен для миграций)
-FROM ${REGISTRY}/node:22-alpine AS deps
+FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
 # 2. Только production-зависимости для итогового образа
-FROM ${REGISTRY}/node:22-alpine AS prod-deps
+FROM node:22-alpine AS prod-deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 
 # 3. Одноразовый образ для миграций и сидов PostgreSQL (сервис migrate в docker-compose)
-FROM ${REGISTRY}/node:22-alpine AS migrate
+FROM node:22-alpine AS migrate
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=deps /app/node_modules ./node_modules
@@ -26,7 +23,7 @@ USER node
 CMD ["sh", "-c", "npx sequelize-cli db:migrate && npx sequelize-cli db:seed:all"]
 
 # 4. Итоговый образ приложения (цель по умолчанию)
-FROM ${REGISTRY}/node:22-alpine AS runtime
+FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     PORT=3000

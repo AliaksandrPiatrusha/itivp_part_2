@@ -568,16 +568,14 @@ docker compose down -v                # остановить и удалить �
 
 ### Доступ к образам (Docker Hub в РБ)
 
-Docker Hub при выполнении работы не отдавал образы (загрузка `node:22-alpine` зависала), поэтому базовые
-образы берутся из зеркала Google `mirror.gcr.io`. Реестр задаётся одной переменной в `.env`:
+Образы берутся из Docker Hub по стандартным именам (`node:22-alpine`, `nginx:1.27-alpine`,
+`postgres:16-alpine`, `mongo:7`). Доступ к Docker Hub обеспечен через VPN-прокси: Docker Desktop
+использует системный прокси Windows (Settings → Resources → Proxies), проверка — `docker info`
+(строки `HTTP Proxy`/`HTTPS Proxy`) и `docker pull node:22-alpine`.
 
-```
-REGISTRY=mirror.gcr.io/library
-```
-
-Она подставляется в `image:` сервисов баз и в `FROM ${REGISTRY}/...` обоих Dockerfile (через `build.args`).
-По умолчанию `REGISTRY=docker.io/library`. Альтернатива — зеркало для всего Docker: Docker Desktop →
-Settings → Docker Engine (или `/etc/docker/daemon.json` в Linux):
+Если Docker Hub недоступен, можно подключить зеркало — имена образов в файлах менять не нужно,
+Docker сам скачивает их через зеркало. Docker Desktop → Settings → Docker Engine
+(или `/etc/docker/daemon.json` в Linux), затем Apply & restart:
 
 ```json
 { "registry-mirrors": ["https://mirror.gcr.io", "https://dockerhub.timeweb.cloud"] }
