@@ -8,18 +8,29 @@ if (!process.env.JWT_SECRET) {
 const http = require('http');
 const app = require('./src/app');
 const { sequelize } = require('./src/db/models');
-const { connectMongo } = require('./src/mongo/connection');
+const { mongoose, connectMongo } = require('./src/mongo/connection');
 const { createSocketServer } = require('./src/realtime/socket');
 
 const PORT = process.env.PORT || 3000;
+const MONGO_RETRY_MS = 5000;
 
 const server = http.createServer(app);
-createSocketServer(server);
+const io = createSocketServer(server);
+
+// MongoDB может стартовать позже сервера (Docker, перезапуск контейнера),
+// поэтому при неудаче подключение повторяется, пока не получится.
+let mongoRetryTimer = null;
+const startMongo = uri => {
+  connectMongo(uri)
+    .then(() => console.log('MongoDB connected'))
+    .catch(err => {
+      console.error(`MongoDB connection error: ${err.message}. Повтор через ${MONGO_RETRY_MS / 1000} с`);
+      mongoRetryTimer = setTimeout(() => startMongo(uri), MONGO_RETRY_MS);
+    });
+};
 
 if (process.env.MONGO_URI) {
-  connectMongo(process.env.MONGO_URI)
-    .then(() => console.log('MongoDB connected'))
-    .catch(err => console.error('MongoDB connection error:', err.message));
+  startMongo(process.env.MONGO_URI);
 } else {
   console.warn('MONGO_URI не задана: маршруты /api/mongo/* будут возвращать 503');
 }
@@ -35,6 +46,16 @@ sequelize.authenticate()
     process.exit(1);
   });
 
+// docker stop посылает SIGTERM: закрываем соединения и выходим без ожидания SIGKILL
+const shutdown = signal => {
+  console.log(`${signal}: остановка сервера`);
+  clearTimeout(mongoRetryTimer);
+  setTimeout(() => process.exit(1), 10000).unref();
+  io.close(() => {
+    Promise.allSettled([sequelize.close(), mongoose.disconnect()])
+      .finally(() => process.exit(0));
+  });
+};
 
-
-
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));

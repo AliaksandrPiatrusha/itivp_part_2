@@ -1,0 +1,16 @@
+.git
+.gitignore
+.claude
+.vscode
+node_modules
+npm-debug.log*
+client
+.env
+.env.*
+!.env.example
+Dockerfile
+.dockerignore
+docker-compose*.yml
+requests.http
+task*.txt
+*.md

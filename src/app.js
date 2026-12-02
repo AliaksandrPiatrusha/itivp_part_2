@@ -4,6 +4,7 @@ const routes = require('./routes');
 const notFound = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
 const allowedOrigins = require('./utils/corsOrigins');
+const health = require('./health');
 
 const app = express();
 
@@ -15,6 +16,7 @@ app.use(cors({
 
 app.use(express.json());
 
+app.get('/health', health);
 app.use('/api', routes);
 
 app.get('/', (req, res) => {

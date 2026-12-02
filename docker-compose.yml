@@ -1,18 +1,99 @@
+# Полный стек магазина одежды (лаб. №28):
+#   frontend (nginx + React) → backend (Express + Socket.IO) → postgres, mongo
+# Запуск: docker compose up --build   →   http://localhost
+# Переменные (${...}) берутся из файла .env рядом с этим файлом, см. .env.example.
+name: clothing-store
+
+x-registry: &registry
+  REGISTRY: ${REGISTRY:-docker.io/library}
+
 services:
-  mongo:
-    image: mongo:7
-    container_name: clothing-mongo
+  postgres:
+    image: ${REGISTRY:-docker.io/library}/postgres:16-alpine
     restart: unless-stopped
-    ports:
-      - "27017:27017"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-shop}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env}
+      POSTGRES_DB: ${POSTGRES_DB:-clothing_store}
     volumes:
-      - mongo-data:/data/db
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend-net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongo:
+    image: ${REGISTRY:-docker.io/library}/mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongodata:/data/db
+    networks: [backend-net]
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+
+  # Одноразовый контейнер: миграции и сиды PostgreSQL, затем завершается
+  migrate:
+    build:
+      context: .
+      target: migrate
+      args: *registry
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-shop}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clothing_store}
+      DB_SSL: "false"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@shop.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+    networks: [backend-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  backend:
+    build:
+      context: .
+      target: runtime
+      args: *registry
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-shop}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-clothing_store}
+      DB_SSL: "false"
+      MONGO_URI: mongodb://mongo:27017/${MONGO_DB:-clothing_store}
+      JWT_SECRET: ${JWT_SECRET:?Задайте JWT_SECRET в .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1h}
+    ports:
+      - "${BACKEND_PORT:-5000}:3000"
+    networks: [backend-net, frontend-net]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./client
+      args: *registry
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-80}:80"
+    networks: [frontend-net]
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
-  mongo-data:
-    name: clothing-mongo-data
+  pgdata:
+  mongodata:
+
+networks:
+  # Внешняя сеть: nginx ↔ backend
+  frontend-net:
+  # Внутренняя сеть без выхода наружу: backend ↔ базы данных
+  backend-net:
+    internal: true

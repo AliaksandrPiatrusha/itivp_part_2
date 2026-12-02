@@ -66,7 +66,9 @@ export const checkoutOrder = customer => api.post('/orders', { customer }).then(
 export const changeOrderStatus = (id, status) => api.patch(`/orders/${id}/status`, { status }).then(unwrap);
 
 
-export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || new URL(api.defaults.baseURL).origin;
+// baseURL может быть относительным (/api в Docker за nginx) — тогда сокет идёт на тот же домен
+export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL
+  || new URL(api.defaults.baseURL, window.location.origin).origin;
 
 
 export const isCanceled = error => axios.isCancel(error);

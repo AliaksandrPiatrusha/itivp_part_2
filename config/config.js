@@ -12,8 +12,13 @@ module.exports = {
   production: {
     use_env_variable: 'DATABASE_URL',
     dialect: 'postgres',
-    dialectOptions: {
-      ssl: { require: true, rejectUnauthorized: false }
-    }
+    logging: false,
+    // Выполненные сиды записываются в таблицу SequelizeData,
+    // поэтому повторный запуск контейнера migrate не дублирует данные
+    seederStorage: 'sequelize',
+    // DB_SSL=false — для PostgreSQL в соседнем Docker-контейнере (лаб. №28)
+    dialectOptions: process.env.DB_SSL === 'false'
+      ? {}
+      : { ssl: { require: true, rejectUnauthorized: false } }
   }
 };

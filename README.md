@@ -24,6 +24,9 @@
 под префиксом `/api/mongo`. Реляционный API на PostgreSQL продолжает работать без изменений.
 Подробнее — раздел [MongoDB (лаб. №26)](#mongodb-лаб-26).
 
+В лаб. №28 приложение упаковано в Docker-контейнеры: backend, frontend (nginx), PostgreSQL и MongoDB
+запускаются одной командой `docker compose up --build`. Подробнее — раздел [Docker (лаб. №28)](#docker-лаб-28).
+
 ## Стек
 
 - Node.js
@@ -34,13 +37,14 @@
 - jsonwebtoken (JWT), bcrypt (хеширование паролей)
 - nodemon (dev)
 - Клиент: React 19 + Vite, axios
+- Docker, Docker Compose, nginx (reverse-proxy) — лаб. №28
 
 ## Установка и запуск
 
 ```bash
 git clone https://github.com/AliaksandrPiatrusha/itivp_part_2.git
 cd itivp_part_2
-git checkout lab27
+git checkout lab28
 npm install
 ```
 
@@ -313,12 +317,14 @@ curl -i -X PATCH http://localhost:3000/api/orders/1/status \
 
 1. Создайте бесплатный кластер M0 в MongoDB Atlas, пользователя БД и разрешите доступ со своего IP
    (Network Access). Либо установите MongoDB Community Edition локально, либо запустите её
-   в Docker из файла `docker-compose.yml` (данные хранятся в томе `clothing-mongo-data`):
+   в Docker отдельным контейнером (данные хранятся в томе `clothing-mongo-data`):
 
    ```bash
-   docker compose up -d      # запустить MongoDB на порту 27017
-   docker compose down       # остановить (данные в томе сохраняются)
+   docker run -d --name clothing-mongo --restart unless-stopped -p 27017:27017 -v clothing-mongo-data:/data/db mongo:7
+   docker stop clothing-mongo   # остановить (данные в томе сохраняются)
    ```
+
+   С лаб. №28 файл `docker-compose.yml` запускает всё приложение целиком, см. [Docker (лаб. №28)](#docker-лаб-28).
 2. Добавьте строку подключения в `.env`:
 
    ```
@@ -481,6 +487,107 @@ Socket.IO работает на том же порту, что и REST API: `ser
 Ограничения: сообщение до 1000 символов, не больше 5 сообщений за 5 секунд с одного соединения
 (иначе `ack` возвращает ошибку), размер пакета — до 100 КБ (`maxHttpBufferSize`). Пользователь из
 `support:<id>` может войти только в свой диалог, администратор — в любой.
+
+## Docker (лаб. №28)
+
+Всё приложение — React-клиент, API, PostgreSQL и MongoDB — запускается в контейнерах одной командой.
+
+### Запуск
+
+1. Установите Docker Desktop и запустите его.
+2. Создайте `.env` из `.env.example` (или дополните существующий). Для Docker обязательны
+   `JWT_SECRET` и `POSTGRES_PASSWORD`; `POSTGRES_USER`, `POSTGRES_DB`, порты и реестр — по желанию.
+3. Соберите образы и запустите:
+
+   ```bash
+   docker compose up --build -d
+   ```
+
+4. Проверьте:
+
+   | Адрес | Что |
+   |---|---|
+   | http://localhost | Сайт (React-клиент через nginx) |
+   | http://localhost:5000/health | Состояние backend: `{"status":"ok","postgres":"up","mongo":"up",...}` |
+   | http://localhost:5000/api/products | API напрямую, минуя nginx |
+
+   Вход: `admin@shop.local` / `Admin123!` (создаётся сидом) или зарегистрируйте нового пользователя.
+
+```bash
+docker compose ps                     # контейнеры и их состояние (healthy)
+docker compose logs -f backend        # логи backend
+docker compose exec backend sh        # оболочка внутри контейнера
+docker compose exec backend npm run mongo:seed            # тестовые товары в MongoDB (/api/mongo)
+docker compose exec postgres psql -U shop clothing_store  # консоль PostgreSQL
+docker compose exec mongo mongosh clothing_store          # консоль MongoDB
+docker compose down                   # остановить (данные в томах сохраняются)
+docker compose down -v                # остановить и удалить данные
+```
+
+### Файлы
+
+| Файл | Назначение |
+|---|---|
+| `Dockerfile` | Образ backend: многоэтапная сборка (`deps` → `prod-deps` → `migrate`, `runtime`), только production-зависимости в итоговом образе, запуск от пользователя `node`, `HEALTHCHECK` по `/health` |
+| `client/Dockerfile` | Образ frontend: этап `builder` (node, `npm run build`) → `nginx:alpine` только со статикой из `dist` |
+| `client/nginx.conf` | Раздача SPA, кеширование `/assets`, reverse-proxy `/api/` и `/socket.io/` (WebSocket) на backend |
+| `docker-compose.yml` | Сервисы `postgres`, `mongo`, `migrate`, `backend`, `frontend`, тома и сети |
+| `.dockerignore`, `client/.dockerignore` | Исключают `node_modules`, `.env`, `.git` из контекста сборки |
+| `src/health.js` | `GET /health`: 200, если PostgreSQL доступна, иначе 503; состояние MongoDB |
+
+### Устройство
+
+```
+браузер ──:80──► frontend (nginx) ──/api, /socket.io──► backend:3000 ──► postgres:5432
+                                                          ▲    └──────► mongo:27017
+браузер ──:5000─────────────────────────────────────────┘
+          frontend-net                                   backend-net (internal)
+```
+
+| Сервис | Образ | Порт на хосте | Особенности |
+|---|---|---|---|
+| `postgres` | `postgres:16-alpine` | — | том `pgdata`, healthcheck `pg_isready` |
+| `mongo` | `mongo:7` | — | том `mongodata`, healthcheck `ping` |
+| `migrate` | `Dockerfile` (цель `migrate`) | — | `sequelize-cli db:migrate` и `db:seed:all`, затем завершается |
+| `backend` | `Dockerfile` (цель `runtime`) | 5000 → 3000 | стартует после `service_healthy` баз и `service_completed_successfully` миграций |
+| `frontend` | `client/Dockerfile` | 80 → 80 | стартует, когда backend `healthy` |
+
+Дополнительные требования, которые реализованы:
+
+- **Переменные окружения из `.env`** — секреты и пароли не записаны в `docker-compose.yml`; без
+  `JWT_SECRET` или `POSTGRES_PASSWORD` compose не запустится (`${VAR:?сообщение}`).
+- **Healthcheck backend** — эндпоинт `/health` и `HEALTHCHECK` в `Dockerfile`.
+- **Healthcheck баз данных** с `depends_on: condition: service_healthy`.
+- **Reverse-proxy nginx** — сайт и API на одном адресе, без CORS; WebSocket проксируется с заголовками `Upgrade`.
+- **Изоляция сетей** — базы данных только во внутренней сети `backend-net` (`internal: true`), порты баз
+  наружу не открыты; nginx не имеет доступа к базам.
+
+Сиды PostgreSQL запускаются один раз: выполненные записываются в таблицу `SequelizeData`
+(`seederStorage` в `config/config.js`). Подключение к MongoDB повторяется каждые 5 секунд,
+пока база не станет доступна. По `docker stop` (сигнал `SIGTERM`) сервер закрывает соединения и завершается.
+
+### Доступ к образам (Docker Hub в РБ)
+
+Docker Hub при выполнении работы не отдавал образы (загрузка `node:22-alpine` зависала), поэтому базовые
+образы берутся из зеркала Google `mirror.gcr.io`. Реестр задаётся одной переменной в `.env`:
+
+```
+REGISTRY=mirror.gcr.io/library
+```
+
+Она подставляется в `image:` сервисов баз и в `FROM ${REGISTRY}/...` обоих Dockerfile (через `build.args`).
+По умолчанию `REGISTRY=docker.io/library`. Альтернатива — зеркало для всего Docker: Docker Desktop →
+Settings → Docker Engine (или `/etc/docker/daemon.json` в Linux):
+
+```json
+{ "registry-mirrors": ["https://mirror.gcr.io", "https://dockerhub.timeweb.cloud"] }
+```
+
+### Локальная разработка без Docker
+
+`npm run dev` и `npm run dev` в `client/` работают как раньше: строки `DATABASE_URL` и `MONGO_URI` из `.env`
+используются только локально, в контейнерах адреса баз задаются в `docker-compose.yml` (хосты `postgres`
+и `mongo`). Backend в Docker слушает порт 5000 хоста, поэтому не конфликтует с локальным сервером на 3000.
 
 ## Дальнейшее развитие
 
