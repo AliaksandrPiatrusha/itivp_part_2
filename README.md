@@ -662,20 +662,17 @@ Docker сам скачивает их через зеркало. Docker Desktop 
 | Клиент (React) | Netlify | `netlify.toml` |
 | Сервер (Express + Socket.IO) | Render, Web Service (free) | `render.yaml` |
 | PostgreSQL | Render PostgreSQL (free) | `render.yaml` |
-| MongoDB | MongoDB Atlas, кластер M0 (free) | строка подключения в `MONGO_URI` |
+MongoDB в публичном деплое не используется: магазин (каталог, корзина, заказы, пользователи) работает
+на PostgreSQL. Без `MONGO_URI` маршруты `/api/mongo/*` отвечают 503, а чат работает, но не хранит историю.
+Чтобы подключить MongoDB, укажите в `MONGO_URI` строку подключения к любому доступному серверу MongoDB.
 
-### 1. MongoDB Atlas
-
-1. Создайте бесплатный кластер M0 и пользователя базы данных.
-2. В Network Access разрешите доступ с `0.0.0.0/0`: у бесплатного Render нет постоянного IP-адреса.
-3. Скопируйте строку подключения вида `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/clothing_store`.
-
-### 2. Render (сервер и PostgreSQL)
+### 1. Render (сервер и PostgreSQL)
 
 1. Dashboard → New → Blueprint, выберите этот репозиторий. Render прочитает `render.yaml` и создаст
    базу `mybasket-db` и веб-сервис `mybasket-api`.
-2. Заполните переменные, помеченные в `render.yaml` как `sync: false`: `MONGO_URI`, `CORS_ORIGIN`
+2. Заполните переменные, помеченные в `render.yaml` как `sync: false`: `CORS_ORIGIN`
    (адрес сайта на Netlify, можно указать позже), `ADMIN_PASSWORD`, `DEMO_USER_PASSWORD`.
+   `MONGO_URI` оставьте пустым.
 3. При сборке выполняются `npm ci` и `npm run db:deploy`: миграции и сиды. Выполненные сиды
    запоминаются в таблице `SequelizeData`, поэтому повторный деплой не дублирует данные.
    Отдельная pre-deploy команда на бесплатном тарифе Render недоступна.
@@ -685,7 +682,7 @@ Docker сам скачивает их через зеркало. Docker Desktop 
 запрос после этого идёт до минуты. Бесплатная PostgreSQL ограничена 1 ГБ, не резервируется
 и удаляется через 30 дней после создания. Перед защитой откройте сайт заранее, чтобы сервер проснулся.
 
-### 3. Netlify (клиент)
+### 2. Netlify (клиент)
 
 1. Add new site → Import an existing project, выберите этот репозиторий. Настройки сборки
    берутся из `netlify.toml`: папка `client`, команда `npm run build`, публикуется `dist`.
