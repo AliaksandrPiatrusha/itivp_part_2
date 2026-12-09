@@ -4,7 +4,7 @@ const ApiError = require('../utils/ApiError');
 
 const stockError = (inCart, stock) => (stock <= 0
   ? ApiError.conflict('Товара нет на складе', { stock, inCart })
-  : ApiError.conflict(`В корзине уже ${inCart} из ${stock} доступных`, { stock, inCart }));
+  : ApiError.conflict(inCart > 0 ? `В корзине уже ${inCart} из ${stock} доступных` : `Доступно только ${stock} шт.`, { stock, inCart }));
 
 const quantityInCart = async (userId, productId, { excludeId, transaction } = {}) => {
   const where = { userId, productId };
