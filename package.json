@@ -13,15 +13,29 @@
     "db:view": "node scripts/db-view.js",
     "mongo:seed": "node scripts/mongo-seed.js",
     "test": "jest --runInBand",
-    "test:db": "docker compose --profile test up -d --wait postgres-test",
-    "test:db:stop": "docker compose --profile test rm -sf postgres-test"
+    "test:coverage": "jest --runInBand --coverage",
+    "test:db": "docker compose --profile test up -d --wait postgres-test mongo-test",
+    "test:db:stop": "docker compose --profile test rm -sf postgres-test mongo-test"
   },
   "jest": {
     "testEnvironment": "node",
-    "roots": ["<rootDir>/tests"],
-    "setupFiles": ["<rootDir>/tests/env.js"],
+    "roots": [
+      "<rootDir>/tests"
+    ],
+    "setupFiles": [
+      "<rootDir>/tests/env.js"
+    ],
     "globalSetup": "<rootDir>/tests/globalSetup.js",
-    "testTimeout": 20000
+    "testTimeout": 20000,
+    "collectCoverageFrom": [
+      "src/**/*.js",
+      "!src/db/models/index.js"
+    ],
+    "coverageReporters": [
+      "text-summary",
+      "text",
+      "lcov"
+    ]
   },
   "keywords": [],
   "author": "",
@@ -44,6 +58,7 @@
     "jest": "^30.5.2",
     "nodemon": "^3.1.14",
     "sequelize-cli": "^6.6.5",
+    "socket.io-client": "^4.8.4",
     "supertest": "^7.3.2"
   }
 }

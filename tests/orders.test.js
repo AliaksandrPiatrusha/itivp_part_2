@@ -55,6 +55,17 @@ describe('Заказы: полный CRUD', () => {
     expect(all.body.data).toHaveLength(2);
   });
 
+  test('GET /api/orders с фильтрами по статусу и покупателю', async () => {
+    const byStatus = await api().get('/api/orders').query({ status: 'new' }).set(bearer(tokens.adminToken));
+    expect(byStatus.body.data).toHaveLength(2);
+    const byCustomer = await api().get('/api/orders').query({ customer: 'иван' }).set(bearer(tokens.adminToken));
+    expect(byCustomer.body.data).toHaveLength(2);
+    const nobody = await api().get('/api/orders').query({ customer: '%' }).set(bearer(tokens.adminToken));
+    expect(nobody.body.data).toHaveLength(0);
+    const unknown = await api().get('/api/orders').query({ status: 'lost' }).set(bearer(tokens.adminToken));
+    expect(unknown.body.data).toEqual([]);
+  });
+
   test('GET /api/orders/:id: свой заказ доступен, чужой — 404', async () => {
     const own = await api().get(`/api/orders/${order.id}`).set(bearer(tokens.userToken));
     expect(own.status).toBe(200);
@@ -89,6 +100,25 @@ describe('Заказы: полный CRUD', () => {
     expect(res.status).toBe(204);
     const after = await api().get(`/api/orders/${order.id}`).set(bearer(tokens.adminToken));
     expect(after.status).toBe(404);
+  });
+
+  test('операции с несуществующим заказом возвращают 404', async () => {
+    const body = { customer: order.customer, items: order.items, status: 'paid' };
+    expect((await api().put(`/api/orders/${order.id}`).set(bearer(tokens.adminToken)).send(body)).status).toBe(404);
+    expect((await api().patch(`/api/orders/${order.id}/status`).set(bearer(tokens.adminToken)).send({ status: 'paid' })).status).toBe(404);
+    expect((await api().delete(`/api/orders/${order.id}`).set(bearer(tokens.adminToken))).status).toBe(404);
+  });
+
+  test('если остаток уменьшился после добавления в корзину, заказ не оформляется (409)', async () => {
+    const scarce = await createProduct({ title: 'Последняя куртка', stock: 2 });
+    await api().post('/api/cart/items').set(bearer(tokens.userToken)).send({ productId: scarce.id, size: 'M', quantity: 2 });
+    await scarce.update({ stock: 1 });
+    const res = await api().post('/api/orders').set(bearer(tokens.userToken)).send({ customer });
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toContain('Последняя куртка');
+    await scarce.reload();
+    expect(scarce.stock).toBe(1);
+    await api().delete('/api/cart').set(bearer(tokens.userToken));
   });
 });
 

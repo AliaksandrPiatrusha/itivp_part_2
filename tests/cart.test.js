@@ -42,6 +42,37 @@ describe('Корзина: полный CRUD', () => {
     expect(res.body.data.item).toMatchObject({ quantity: 3, size: 'L' });
   });
 
+  test('повторное добавление того же размера увеличивает количество', async () => {
+    await api().post('/api/cart/items').set(bearer(tokens.userToken)).send({ productId: product.id, size: 'L', quantity: 1 });
+    const cart = await api().get('/api/cart').set(bearer(tokens.userToken));
+    expect(cart.body.data.items.find(i => i.id === itemId).quantity).toBe(4);
+    await api().put(`/api/cart/items/${itemId}`).set(bearer(tokens.userToken)).send({ quantity: 3 });
+  });
+
+  test('POST сверх остатка на складе возвращает 409', async () => {
+    const res = await api().post('/api/cart/items').set(bearer(tokens.userToken))
+      .send({ productId: product.id, size: 'S', quantity: 3 });
+    expect(res.status).toBe(409);
+  });
+
+  test.each([
+    ['пустое тело', {}, 400],
+    ['недоступный размер', { size: 'XXL' }, 400],
+    ['размер, который уже есть в корзине', { size: 'S' }, 409],
+    ['нулевое количество', { quantity: 0 }, 400]
+  ])('PUT: %s → %i', async (_, body, status) => {
+    const extra = await api().post('/api/cart/items').set(bearer(tokens.userToken)).send({ productId: product.id, size: 'S', quantity: 1 });
+    const res = await api().put(`/api/cart/items/${itemId}`).set(bearer(tokens.userToken)).send(body);
+    expect(res.status).toBe(status);
+    await api().delete(`/api/cart/items/${extra.body.data.item.id}`).set(bearer(tokens.userToken));
+  });
+
+  test('PUT с тем же размером ничего не ломает', async () => {
+    const res = await api().put(`/api/cart/items/${itemId}`).set(bearer(tokens.userToken)).send({ size: 'L' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.item).toMatchObject({ size: 'L', quantity: 3 });
+  });
+
   test('PUT сверх остатка на складе возвращает 409', async () => {
     const res = await api().put(`/api/cart/items/${itemId}`).set(bearer(tokens.userToken)).send({ quantity: 6 });
     expect(res.status).toBe(409);
@@ -52,10 +83,11 @@ describe('Корзина: полный CRUD', () => {
     expect(res.status).toBe(404);
   });
 
-  test('DELETE /api/cart/items/:id удаляет позицию', async () => {
+  test('DELETE /api/cart/items/:id удаляет позицию, повторно — 404', async () => {
     const res = await api().delete(`/api/cart/items/${itemId}`).set(bearer(tokens.userToken));
     expect(res.status).toBe(200);
     expect(res.body.data.items).toHaveLength(0);
+    expect((await api().delete(`/api/cart/items/${itemId}`).set(bearer(tokens.userToken))).status).toBe(404);
   });
 
   test('DELETE /api/cart очищает корзину', async () => {

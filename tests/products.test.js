@@ -58,6 +58,39 @@ describe('Товары: полный CRUD администратором', () =>
   });
 });
 
+describe('Товары: фильтры каталога', () => {
+  beforeAll(async () => {
+    await createProduct({ title: 'Кроссовки', category: 'shoes', sizes: ['41', '42'], price: 199 });
+    await createProduct({ title: 'Носки', category: 'tshirts', sizes: ['42'], price: 5 });
+    await createProduct({ title: 'Кепка', category: 'tshirts', sizes: ['M'], price: 15 });
+  });
+
+  test('фильтр по категории', async () => {
+    const res = await api().get('/api/products').query({ category: 'shoes' });
+    expect(res.body.data.map(p => p.title)).toEqual(['Кроссовки']);
+  });
+
+  test('фильтр по размеру с пагинацией', async () => {
+    const res = await api().get('/api/products').query({ size: '42', limit: 1, offset: 1 });
+    expect(res.body.data.map(p => p.title)).toEqual(['Носки']);
+    expect(res.body.meta).toMatchObject({ total: 2, offset: 1, hasMore: false });
+    const all = await api().get('/api/products').query({ size: '42' });
+    expect(all.body.data).toHaveLength(2);
+  });
+
+  test('фильтр по максимальной цене, нечисловое значение игнорируется', async () => {
+    const cheap = await api().get('/api/products').query({ maxPrice: 20 });
+    expect(cheap.body.data.map(p => p.title).sort()).toEqual(['Кепка', 'Носки']);
+    const ignored = await api().get('/api/products').query({ maxPrice: 'abc' });
+    expect(ignored.body.data.length).toBeGreaterThan(2);
+  });
+
+  test('поиск экранирует спецсимволы LIKE', async () => {
+    const res = await api().get('/api/products').query({ search: '%' });
+    expect(res.body.data).toHaveLength(0);
+  });
+});
+
 describe('Товары: валидация', () => {
   test.each([
     ['без обязательных полей', {}],
@@ -69,6 +102,13 @@ describe('Товары: валидация', () => {
     ['название длиннее 120 символов', { ...product, title: 'x'.repeat(121) }]
   ])('POST возвращает 400: %s', async (_, body) => {
     const res = await api().post('/api/products').set(bearer(tokens.adminToken)).send(body);
+    expect(res.status).toBe(400);
+  });
+
+  test.each([
+    [{ offset: -1 }], [{ offset: 'abc' }], [{ limit: 0 }]
+  ])('GET с некорректной пагинацией %j возвращает 400', async query => {
+    const res = await api().get('/api/products').query(query);
     expect(res.status).toBe(400);
   });
 
