@@ -21,12 +21,14 @@ export default function Layout({ notify, notifications, onDismiss }) {
           <h1>MyBasket</h1>
           <p className="muted">Магазин одежды · корзина и заказы</p>
         </Link>
-        <nav className="nav" aria-label="Основная навигация">
-          <NavLink to="/" end className={navClass}>Каталог</NavLink>
-          {user && <NavLink to="/cart" className={navClass}>Корзина</NavLink>}
-          {user && <NavLink to="/orders" className={navClass}>{isAdmin ? 'Все заказы' : 'Мои заказы'}</NavLink>}
-          {isAdmin && <NavLink to="/admin/products" className={navClass}>Товары</NavLink>}
-        </nav>
+        {user && (
+          <nav className="nav" aria-label="Основная навигация">
+            <NavLink to="/" end className={navClass}>Каталог</NavLink>
+            <NavLink to="/cart" className={navClass}>Корзина</NavLink>
+            <NavLink to="/orders" className={navClass}>{isAdmin ? 'Все заказы' : 'Мои заказы'}</NavLink>
+            {isAdmin && <NavLink to="/admin/products" className={navClass}>Товары</NavLink>}
+          </nav>
+        )}
         <div className="user-box">
           {user ? (
             <>
