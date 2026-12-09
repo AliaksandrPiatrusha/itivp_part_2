@@ -13,4 +13,8 @@ Dockerfile
 docker-compose*.yml
 requests.http
 task*.txt
+rec.txt
+tests
+docs
+*.zip
 *.md

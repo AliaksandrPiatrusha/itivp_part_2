@@ -11,7 +11,17 @@
     "db:seed": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo:all",
     "db:view": "node scripts/db-view.js",
-    "mongo:seed": "node scripts/mongo-seed.js"
+    "mongo:seed": "node scripts/mongo-seed.js",
+    "test": "jest --runInBand",
+    "test:db": "docker compose --profile test up -d --wait postgres-test",
+    "test:db:stop": "docker compose --profile test rm -sf postgres-test"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "roots": ["<rootDir>/tests"],
+    "setupFiles": ["<rootDir>/tests/env.js"],
+    "globalSetup": "<rootDir>/tests/globalSetup.js",
+    "testTimeout": 20000
   },
   "keywords": [],
   "author": "",
@@ -31,7 +41,9 @@
     "socket.io": "^4.8.4"
   },
   "devDependencies": {
+    "jest": "^30.5.2",
     "nodemon": "^3.1.14",
-    "sequelize-cli": "^6.6.5"
+    "sequelize-cli": "^6.6.5",
+    "supertest": "^7.3.2"
   }
 }
