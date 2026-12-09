@@ -27,6 +27,36 @@
 В лаб. №28 приложение упаковано в Docker-контейнеры: backend, frontend (nginx), PostgreSQL и MongoDB
 запускаются одной командой `docker compose up --build`. Подробнее — раздел [Docker (лаб. №28)](#docker-лаб-28).
 
+## Быстрый старт (Docker)
+
+```bash
+git clone https://github.com/AliaksandrPiatrusha/itivp_part_2.git
+cd itivp_part_2
+git checkout coursework
+copy .env.example .env      # Linux/macOS: cp .env.example .env; задайте POSTGRES_PASSWORD и JWT_SECRET
+docker compose up --build
+```
+
+После запуска откройте `http://localhost`. API доступен на `http://localhost:5000/api`, проверка
+состояния — `http://localhost:5000/health`. Запуск без Docker описан в разделе [Установка и запуск](#установка-и-запуск).
+
+### Тестовые учётные записи
+
+Создаются сидами при первом запуске:
+
+| Роль | Email | Пароль | Возможности |
+|---|---|---|---|
+| Администратор | `admin@shop.local` | `Admin123!` | управление товарами, все заказы, смена статусов, чат поддержки |
+| Покупатель | `user@shop.local` | `User123!` | каталог, корзина, оформление и просмотр своих заказов, чат поддержки |
+
+Адреса и пароли можно переопределить переменными `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `DEMO_USER_EMAIL`,
+`DEMO_USER_PASSWORD`. Новый покупатель регистрируется на странице `/register`.
+
+### Браузеры
+
+Приложение проверено в Microsoft Edge 158 (Chromium). Сборка Vite рассчитана на браузеры
+не старше Chrome 111, Edge 111, Firefox 114 и Safari 16.4.
+
 ## Стек
 
 - Node.js
@@ -44,7 +74,7 @@
 ```bash
 git clone https://github.com/AliaksandrPiatrusha/itivp_part_2.git
 cd itivp_part_2
-git checkout lab28
+git checkout coursework
 npm install
 ```
 
@@ -104,6 +134,11 @@ npm run dev
 | `npm run db:seed` | Заполнить БД тестовыми данными |
 | `npm run db:seed:undo` | Удалить тестовые данные |
 | `npm run mongo:seed` | Заполнить MongoDB тестовыми товарами (лаб. №26) |
+| `npm run db:deploy` | Миграции и сиды одной командой (используется при деплое на Render) |
+| `npm run test:db` | Поднять тестовые PostgreSQL и MongoDB в Docker |
+| `npm test` | Запустить тесты Jest |
+| `npm run test:coverage` | Тесты с отчётом о покрытии кода |
+| `npm run test:db:stop` | Остановить тестовые базы |
 
 ## Структура проекта
 
@@ -302,6 +337,24 @@ curl -i -X PATCH http://localhost:3000/api/orders/1/status \
 Заголовок `Content-Type: application/json` обязателен, иначе `express.json()` не разберёт тело запроса.
 
 ## Тестирование
+
+### Автоматические тесты (Jest + supertest)
+
+```bash
+npm run test:db         # PostgreSQL на 127.0.0.1:5433 и MongoDB на 127.0.0.1:27018, данные только в памяти
+npm test                # или npm run test:coverage — с отчётом о покрытии (папка coverage/)
+npm run test:db:stop
+```
+
+Тесты лежат в папке `tests/` и покрывают весь серверный код: регистрацию и вход, проверку JWT
+(без токена, испорченный, чужой, истёкший), CRUD товаров, корзины и заказов в PostgreSQL и MongoDB,
+отзывы, управление пользователями, отказ обычному пользователю в админских операциях (403),
+`/health`, CORS, Socket.IO (чат, поддержка, присутствие, уведомления) и валидаторы.
+
+Тесты очищают базы, поэтому работают только с базами, в имени которых есть `test`. Адреса можно
+переопределить переменными `TEST_DATABASE_URL` и `TEST_MONGO_URI`.
+
+### Ручная проверка API
 
 Файл `requests.http` содержит готовый набор запросов, включая негативные сценарии
 (несуществующий ID, недоступный размер, запрос без токена → 401, действие покупателя
@@ -586,6 +639,86 @@ Docker сам скачивает их через зеркало. Docker Desktop 
 `npm run dev` и `npm run dev` в `client/` работают как раньше: строки `DATABASE_URL` и `MONGO_URI` из `.env`
 используются только локально, в контейнерах адреса баз задаются в `docker-compose.yml` (хосты `postgres`
 и `mongo`). Backend в Docker слушает порт 5000 хоста, поэтому не конфликтует с локальным сервером на 3000.
+
+## CI/CD (GitHub Actions)
+
+Файл `.github/workflows/ci.yml` запускается при каждом push и pull request:
+
+| Задача | Что делает |
+|---|---|
+| Сервер — тесты | `npm ci` и `npm run test:coverage` с PostgreSQL и MongoDB в качестве сервисов |
+| Клиент — линт и сборка | `npm ci`, `npm run lint` (oxlint), `npm run build` в папке `client/` |
+| Docker — сборка образов | проверка `docker-compose.yml` и сборка образов backend, migrate и frontend (после успешных первых двух задач) |
+
+Развёртывание выполняют сами хостинги: Render и Netlify пересобирают приложение при push
+в подключённую ветку, поэтому отдельный шаг деплоя в workflow не нужен.
+
+## Деплой
+
+Используются бесплатные сервисы без Heroku и Vercel (см. приложение Г к курсовой):
+
+| Часть | Сервис | Конфигурация |
+|---|---|---|
+| Клиент (React) | Netlify | `netlify.toml` |
+| Сервер (Express + Socket.IO) | Render, Web Service (free) | `render.yaml` |
+| PostgreSQL | Render PostgreSQL (free) | `render.yaml` |
+| MongoDB | MongoDB Atlas, кластер M0 (free) | строка подключения в `MONGO_URI` |
+
+### 1. MongoDB Atlas
+
+1. Создайте бесплатный кластер M0 и пользователя базы данных.
+2. В Network Access разрешите доступ с `0.0.0.0/0`: у бесплатного Render нет постоянного IP-адреса.
+3. Скопируйте строку подключения вида `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/clothing_store`.
+
+### 2. Render (сервер и PostgreSQL)
+
+1. Dashboard → New → Blueprint, выберите этот репозиторий. Render прочитает `render.yaml` и создаст
+   базу `mybasket-db` и веб-сервис `mybasket-api`.
+2. Заполните переменные, помеченные в `render.yaml` как `sync: false`: `MONGO_URI`, `CORS_ORIGIN`
+   (адрес сайта на Netlify, можно указать позже), `ADMIN_PASSWORD`, `DEMO_USER_PASSWORD`.
+3. При сборке выполняются `npm ci` и `npm run db:deploy`: миграции и сиды. Выполненные сиды
+   запоминаются в таблице `SequelizeData`, поэтому повторный деплой не дублирует данные.
+   Отдельная pre-deploy команда на бесплатном тарифе Render недоступна.
+4. Проверьте `https://mybasket-api.onrender.com/health` (имя сервиса может отличаться).
+
+Ограничения бесплатного тарифа Render: сервис засыпает после 15 минут без запросов, и первый
+запрос после этого идёт до минуты. Бесплатная PostgreSQL ограничена 1 ГБ, не резервируется
+и удаляется через 30 дней после создания. Перед защитой откройте сайт заранее, чтобы сервер проснулся.
+
+### 3. Netlify (клиент)
+
+1. Add new site → Import an existing project, выберите этот репозиторий. Настройки сборки
+   берутся из `netlify.toml`: папка `client`, команда `npm run build`, публикуется `dist`.
+2. В Site configuration → Environment variables задайте `VITE_API_URL=https://<сервис>.onrender.com/api`.
+3. После первой сборки укажите адрес сайта (`https://<сайт>.netlify.app`) в `CORS_ORIGIN` на Render.
+
+Правило `/* → /index.html` в `netlify.toml` нужно для React Router: без него прямой переход
+на `/cart` или обновление страницы вернули бы 404.
+
+### Переменные окружения
+
+Сервер (`.env` локально, Environment на Render):
+
+| Переменная | Обязательна | Описание |
+|---|---|---|
+| `DATABASE_URL` | да | строка подключения к PostgreSQL |
+| `JWT_SECRET` | да | секрет подписи JWT; на Render генерируется автоматически |
+| `JWT_EXPIRES_IN` | нет | срок жизни токена, по умолчанию `1h` |
+| `MONGO_URI` | нет | строка подключения к MongoDB; без неё `/api/mongo/*` отвечает 503, а история чата не сохраняется |
+| `CORS_ORIGIN` | нет | разрешённые адреса клиента через запятую; по умолчанию localhost на любом порту |
+| `DB_SSL` | нет | `false` отключает SSL к PostgreSQL в production (Docker, внутренняя сеть Render) |
+| `PORT` | нет | порт сервера, по умолчанию 3000; Render задаёт его сам |
+| `NODE_ENV` | нет | `production` включает SSL к БД и учёт выполненных сидов |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | нет | администратор, которого создаёт сид; для публичного деплоя задайте свой пароль |
+| `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` | нет | тестовый покупатель, которого создаёт сид |
+
+Клиент (`client/.env` локально, Environment variables на Netlify, подставляются при сборке):
+
+| Переменная | Описание |
+|---|---|
+| `VITE_API_URL` | адрес API, например `https://mybasket-api.onrender.com/api`; по умолчанию `http://localhost:3000/api` |
+| `VITE_SOCKET_URL` | адрес Socket.IO, если отличается от адреса API |
+| `VITE_API_DELAY_MS` | искусственная задержка запросов для проверки индикаторов загрузки |
 
 ## Дальнейшее развитие
 

@@ -10,6 +10,7 @@
     "db:migrate:undo": "sequelize-cli db:migrate:undo",
     "db:seed": "sequelize-cli db:seed:all",
     "db:seed:undo": "sequelize-cli db:seed:undo:all",
+    "db:deploy": "sequelize-cli db:migrate && sequelize-cli db:seed:all",
     "db:view": "node scripts/db-view.js",
     "mongo:seed": "node scripts/mongo-seed.js",
     "test": "jest --runInBand",

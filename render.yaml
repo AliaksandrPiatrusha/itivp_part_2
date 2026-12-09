@@ -1,0 +1,44 @@
+databases:
+  - name: mybasket-db
+    plan: free
+    region: frankfurt
+    databaseName: clothing_store
+    user: shop
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: mybasket-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run db:deploy
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mybasket-db
+          property: connectionString
+      - key: DB_SSL
+        value: "false"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 1h
+      - key: MONGO_URI
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: ADMIN_EMAIL
+        value: admin@shop.local
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_USER_EMAIL
+        value: user@shop.local
+      - key: DEMO_USER_PASSWORD
+        sync: false
