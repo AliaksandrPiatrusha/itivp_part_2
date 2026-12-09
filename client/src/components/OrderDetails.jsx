@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchOrder, getErrorMessage, isCanceled } from '../api';
-import { formatPrice } from '../data/catalog';
-import { ORDER_STATUSES } from '../hooks/useOrders';
+import { ORDER_STATUSES, formatPrice } from '../data/catalog';
 
 const ADDRESS_PREFIX_RE = /^(г\.|ул\.)/i;
 

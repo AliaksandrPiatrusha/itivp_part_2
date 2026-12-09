@@ -33,7 +33,7 @@ const parseForm = form => {
   return { data: { title, category: form.category, sizes, color: form.color.trim(), price, stock, discountPercent } };
 };
 
-export default function ProductsAdmin({ notify }) {
+export default function AdminProductsPage({ notify }) {
   const [search, setSearch] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [loaded, setLoaded] = useState({ key: null, status: 'loading', items: [], error: null });
@@ -55,6 +55,14 @@ export default function ProductsAdmin({ notify }) {
       });
     return () => controller.abort();
   }, [debouncedSearch, requestKey]);
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Управление товарами — MyBasket';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
 
   const state = loaded.key === requestKey ? loaded : { ...loaded, status: 'loading' };
   const setState = updater => setLoaded(prev => ({ ...updater(prev), key: prev.key }));

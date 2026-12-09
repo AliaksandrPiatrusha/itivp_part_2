@@ -1,15 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { changeOrderStatus, checkoutOrder, deleteOrder, fetchOrders, getErrorMessage, isCanceled, updateOrder } from '../api';
-import { formatPrice } from '../data/catalog';
-import { useRealtime, useSocketEvent } from '../realtime/context';
-
-export const ORDER_STATUSES = {
-  new: 'Новый',
-  paid: 'Оплачен',
-  shipped: 'Отправлен',
-  delivered: 'Доставлен',
-  cancelled: 'Отменён'
-};
+import { useCallback, useEffect, useState } from 'react';
+import { changeOrderStatus, deleteOrder, fetchOrders, getErrorMessage, isCanceled, updateOrder } from '../api';
+import { useAuth } from '../context/authContext';
+import { useSocketEvent } from '../realtime/context';
 
 const upsert = (list, order) => {
   const rest = list.filter(o => o.id !== order.id);
@@ -17,16 +9,11 @@ const upsert = (list, order) => {
 };
 
 export default function useOrders(notify) {
-  const { user } = useRealtime();
-  const isAdmin = user.role === 'admin';
+  const { isAdmin } = useAuth();
   const [orders, setOrders] = useState([]);
   const [status, setStatus] = useState('loading');
-  const [busy, setBusy] = useState(false);
-  const ordersRef = useRef(orders);
-
-  useEffect(() => {
-    ordersRef.current = orders;
-  }, [orders]);
+  const [loadError, setLoadError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -37,45 +24,21 @@ export default function useOrders(notify) {
       })
       .catch(error => {
         if (isCanceled(error)) return;
+        setLoadError(getErrorMessage(error));
         setStatus('error');
-        notify('error', `Не удалось загрузить заказы: ${getErrorMessage(error)}`);
       });
     return () => controller.abort();
-  }, [notify]);
+  }, [reloadKey]);
 
-  useSocketEvent('order:created', order => {
-    setOrders(prev => upsert(prev, order));
-    if (isAdmin && order.userId !== user.id) {
-      notify('info', `Новый заказ №${order.id} от ${order.customer.name} на ${formatPrice(order.total)}`);
-    }
-  });
+  const reload = useCallback(() => {
+    setStatus('loading');
+    setLoadError(null);
+    setReloadKey(k => k + 1);
+  }, []);
 
-  useSocketEvent('order:updated', order => {
-    const previous = ordersRef.current.find(o => o.id === order.id);
-    setOrders(prev => upsert(prev, order));
-    if (!isAdmin && order.userId === user.id && previous?.status !== order.status) {
-      notify('info', `Заказ №${order.id}: статус изменён на «${ORDER_STATUSES[order.status]}»`);
-    }
-  });
-
-  useSocketEvent('order:deleted', ({ id }) => {
-    setOrders(prev => prev.filter(o => o.id !== id));
-  });
-
-  const checkout = useCallback(async customer => {
-    setBusy(true);
-    try {
-      const order = await checkoutOrder(customer);
-      setOrders(prev => upsert(prev, order));
-      notify('success', `Заказ №${order.id} оформлен на ${formatPrice(order.total)}`);
-      return true;
-    } catch (error) {
-      notify('error', `Не удалось оформить заказ: ${getErrorMessage(error)}`);
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }, [notify]);
+  useSocketEvent('order:created', order => setOrders(prev => upsert(prev, order)));
+  useSocketEvent('order:updated', order => setOrders(prev => upsert(prev, order)));
+  useSocketEvent('order:deleted', ({ id }) => setOrders(prev => prev.filter(o => o.id !== id)));
 
   const setOrderStatus = useCallback(async (id, nextStatus) => {
     try {
@@ -110,5 +73,5 @@ export default function useOrders(notify) {
     }
   }, [notify]);
 
-  return { orders, status, busy, isAdmin, checkout, setOrderStatus, saveOrder, removeOrder };
+  return { orders, status, loadError, reload, isAdmin, setOrderStatus, saveOrder, removeOrder };
 }

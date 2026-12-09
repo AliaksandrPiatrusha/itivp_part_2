@@ -116,7 +116,7 @@ export default function CartForm({ onAdd, inCart = {} }) {
   return (
     <div className="card cart-form">
       <div className="list-header">
-        <h2>Добавить товар</h2>
+        <h2>Каталог</h2>
         <span className="save-status" aria-live="polite">
           {isTyping ? 'Ввод…' : isLoading ? 'Поиск на сервере…' : loadError ? '' : `Показано ${products.length} из ${total}`}
         </span>

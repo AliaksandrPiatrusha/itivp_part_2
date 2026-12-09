@@ -11,5 +11,13 @@ export const categoryLabel = value =>
 
 export const MAX_QUANTITY = 99;
 
+export const ORDER_STATUSES = {
+  new: 'Новый',
+  paid: 'Оплачен',
+  shipped: 'Отправлен',
+  delivered: 'Доставлен',
+  cancelled: 'Отменён'
+};
+
 const money = new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'BYN' });
 export const formatPrice = value => money.format(value);

@@ -249,7 +249,12 @@ input:focus-visible, select:focus-visible, button:focus-visible {
 .order-status.status-delivered { background: #e5f5ec; color: var(--success); }
 .order-status.status-cancelled { background: #fbe9ec; color: var(--danger); }
 
-.nav { display: flex; gap: 8px; }
+.nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.brand { color: inherit; text-decoration: none; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+a.btn-primary { color: var(--accent-text); }
+.layout-single { grid-template-columns: 1fr; }
+.placeholder-card { max-width: 480px; margin: 40px auto; display: grid; gap: 10px; text-align: center; }
 .admin-row.selected { border-color: var(--accent); }
 .product-form { display: grid; gap: 10px; }
 .product-form .list-header { margin-bottom: 0; }

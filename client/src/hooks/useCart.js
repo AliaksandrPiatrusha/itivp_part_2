@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addCartItem,
   clearCart,
@@ -156,8 +156,15 @@ export default function useCart(notify) {
     }
   }, [notify, track]);
 
+  const inCart = useMemo(() => {
+    const byProduct = {};
+    for (const i of items) byProduct[i.productId] = (byProduct[i.productId] || 0) + i.quantity;
+    return byProduct;
+  }, [items]);
+
   return {
     items,
+    inCart,
     status,
     loadError,
     reload,

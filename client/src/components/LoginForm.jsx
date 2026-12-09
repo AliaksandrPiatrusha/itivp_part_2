@@ -1,11 +1,15 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { getErrorMessage } from '../api';
 
-export default function LoginForm({ onLogin, onRegister, notice }) {
-  const [mode, setMode] = useState('login');
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MIN_PASSWORD_LENGTH = 6;
+
+export default function LoginForm({ mode, onSubmit, notice, linkState }) {
   const [form, setForm] = useState({ email: '', password: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const isLogin = mode === 'login';
 
   const handleChange = e => {
     const { name, value } = e.target;
@@ -15,21 +19,27 @@ export default function LoginForm({ onLogin, onRegister, notice }) {
 
   const handleSubmit = async e => {
     e.preventDefault();
-    if (!form.email.trim() || !form.password) {
+    const email = form.email.trim();
+    if (!email || !form.password) {
       setError('Введите email и пароль');
+      return;
+    }
+    if (!EMAIL_RE.test(email)) {
+      setError('Некорректный email');
+      return;
+    }
+    if (!isLogin && form.password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Пароль должен содержать не менее ${MIN_PASSWORD_LENGTH} символов`);
       return;
     }
     setIsSubmitting(true);
     try {
-      const action = mode === 'login' ? onLogin : onRegister;
-      await action(form.email.trim(), form.password);
+      await onSubmit(email, form.password);
     } catch (err) {
       setError(getErrorMessage(err));
       setIsSubmitting(false);
     }
   };
-
-  const isLogin = mode === 'login';
 
   return (
     <form className="card auth-form" onSubmit={handleSubmit} noValidate>
@@ -37,7 +47,7 @@ export default function LoginForm({ onLogin, onRegister, notice }) {
       {notice && <p className="notice">{notice}</p>}
       <label className="field">
         <span>Email</span>
-        <input name="email" type="email" value={form.email} onChange={handleChange} autoComplete="email" autoFocus />
+        <input name="email" type="email" value={form.email} onChange={handleChange} autoComplete="email" maxLength={254} autoFocus />
       </label>
       <label className="field">
         <span>Пароль</span>
@@ -48,6 +58,7 @@ export default function LoginForm({ onLogin, onRegister, notice }) {
           onChange={handleChange}
           autoComplete={isLogin ? 'current-password' : 'new-password'}
           placeholder={isLogin ? '' : 'не менее 6 символов'}
+          maxLength={72}
         />
       </label>
       <p className="error" role="alert">{error}</p>
@@ -57,13 +68,9 @@ export default function LoginForm({ onLogin, onRegister, notice }) {
       </button>
       <p className="muted auth-switch">
         {isLogin ? 'Нет аккаунта?' : 'Уже зарегистрированы?'}{' '}
-        <button
-          type="button"
-          className="link"
-          onClick={() => { setMode(isLogin ? 'register' : 'login'); setError(null); }}
-        >
+        <Link to={isLogin ? '/register' : '/login'} state={linkState}>
           {isLogin ? 'Зарегистрироваться' : 'Войти'}
-        </button>
+        </Link>
       </p>
     </form>
   );

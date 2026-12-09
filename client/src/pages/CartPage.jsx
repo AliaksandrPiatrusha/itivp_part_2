@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import useCart from '../hooks/useCart';
+import { Link } from 'react-router-dom';
+import CartItemRow from '../components/CartItemRow';
+import CartStats from '../components/CartStats';
+import CheckoutForm from '../components/CheckoutForm';
+import SupportChat from '../components/SupportChat';
 import { CATEGORIES, formatPrice } from '../data/catalog';
+import useCart from '../hooks/useCart';
 import { quantityLimit } from '../utils/validateItem';
-import CartForm from './CartForm';
-import CartItemRow from './CartItemRow';
-import CartStats from './CartStats';
-import OrdersPanel from './OrdersPanel';
-import SupportChat from './SupportChat';
 
 const SORTS = {
   newest: { label: 'Сначала новые', compare: (a, b) => String(b.createdAt).localeCompare(String(a.createdAt)) },
@@ -16,8 +16,8 @@ const SORTS = {
   'total-desc': { label: 'Сумма позиции ↓', compare: (a, b) => b.price * b.quantity - a.price * a.quantity }
 };
 
-export default function CartList({ notify }) {
-  const { items, status, loadError, reload, pending, isSyncing, addItem, updateItem, removeItem, clear } =
+export default function CartPage({ notify }) {
+  const { items, inCart, status, loadError, reload, pending, isSyncing, updateItem, removeItem, clear } =
     useCart(notify);
 
   const [category, setCategory] = useState('all');
@@ -71,12 +71,6 @@ export default function CartList({ notify }) {
     return { positions: items.length, units, total, visibleTotal, average: units ? total / units : 0 };
   }, [items, visibleItems]);
 
-  const inCart = useMemo(() => {
-    const byProduct = {};
-    for (const i of items) byProduct[i.productId] = (byProduct[i.productId] || 0) + i.quantity;
-    return byProduct;
-  }, [items]);
-
   const maxQuantityFor = item => {
     if (!Number.isInteger(item.stock)) return quantityLimit(null);
     return quantityLimit(item.stock - (inCart[item.productId] - item.quantity));
@@ -100,7 +94,7 @@ export default function CartList({ notify }) {
       </div>
     );
   } else if (items.length === 0) {
-    content = <p className="placeholder">Корзина пуста — найдите товар в каталоге выше.</p>;
+    content = <p className="placeholder">Корзина пуста. <Link to="/">Перейти в каталог</Link></p>;
   } else if (visibleItems.length === 0) {
     content = (
       <p className="placeholder">
@@ -130,8 +124,6 @@ export default function CartList({ notify }) {
   return (
     <div className="layout">
       <section className="main-column">
-        <CartForm onAdd={addItem} inCart={inCart} />
-
         <div className="card">
           <div className="list-header">
             <h2>Корзина</h2>
@@ -169,7 +161,7 @@ export default function CartList({ notify }) {
 
       <aside className="side-column">
         <CartStats stats={stats} isLoading={status !== 'ready'} isSyncing={isSyncing} onClear={handleClear} />
-        <OrdersPanel
+        <CheckoutForm
           notify={notify}
           cartTotal={stats.total}
           cartPositions={status === 'ready' && !isSyncing ? stats.positions : 0}

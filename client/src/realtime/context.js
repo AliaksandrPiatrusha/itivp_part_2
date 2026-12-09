@@ -9,7 +9,7 @@ export const useRealtime = () => {
 };
 
 export const useSocketEvent = (event, handler) => {
-  const { socket } = useRealtime();
+  const socket = useContext(RealtimeContext)?.socket;
   const handlerRef = useRef(handler);
 
   useEffect(() => {
@@ -17,6 +17,7 @@ export const useSocketEvent = (event, handler) => {
   });
 
   useEffect(() => {
+    if (!socket) return undefined;
     const listener = (...args) => handlerRef.current(...args);
     socket.on(event, listener);
     return () => socket.off(event, listener);

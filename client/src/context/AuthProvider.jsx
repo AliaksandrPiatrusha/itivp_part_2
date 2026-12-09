@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AUTH_EXPIRED_EVENT, TOKEN_KEY, USER_KEY, login as apiLogin, register as apiRegister } from '../api';
+import { AuthContext } from './authContext';
 
 const readSession = () => {
   try {
@@ -16,7 +17,7 @@ const clearStorage = () => {
   localStorage.removeItem(USER_KEY);
 };
 
-export default function useAuth() {
+export default function AuthProvider({ children }) {
   const [session, setSession] = useState(readSession);
   const [notice, setNotice] = useState(null);
 
@@ -35,6 +36,7 @@ export default function useAuth() {
 
   const logout = useCallback(() => {
     clearStorage();
+    setNotice(null);
     setSession(null);
   }, []);
 
@@ -48,5 +50,16 @@ export default function useAuth() {
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, handleExpired);
   }, []);
 
-  return { user: session?.user ?? null, notice, login, register, logout };
+  const user = session?.user ?? null;
+
+  const value = useMemo(() => ({
+    user,
+    isAdmin: user?.role === 'admin',
+    notice,
+    login,
+    register,
+    logout
+  }), [user, notice, login, register, logout]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
