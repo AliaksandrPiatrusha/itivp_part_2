@@ -84,8 +84,8 @@ export default function OrdersPanel({ notify, cartTotal, cartPositions, onChecko
             </button>
             {openId === order.id && (
               <OrderDetails
-                key={order.updatedAt}
                 orderId={order.id}
+                latest={order}
                 isAdmin={isAdmin}
                 onSave={saveOrder}
                 onDelete={removeOrder}

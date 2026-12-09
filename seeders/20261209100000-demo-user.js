@@ -16,7 +16,7 @@ module.exports = {
         createdAt: now,
         updatedAt: now
       }
-    ]);
+    ], { ignoreDuplicates: true });
   },
   async down(queryInterface) {
     await queryInterface.bulkDelete('Users', { email: USER_EMAIL }, {});

@@ -5,18 +5,29 @@ import { ORDER_STATUSES } from '../hooks/useOrders';
 
 const ADDRESS_PREFIX_RE = /^(г\.|ул\.)/i;
 
-export default function OrderDetails({ orderId, isAdmin, onSave, onDelete }) {
+const toForm = order => ({ name: order.customer.name, address: order.customer.address, status: order.status });
+
+const isSameForm = (a, b) => a.name === b.name && a.address === b.address && a.status === b.status;
+
+export default function OrderDetails({ orderId, latest, isAdmin, onSave, onDelete }) {
   const [state, setState] = useState({ status: 'loading', order: null, error: null });
   const [form, setForm] = useState(null);
   const [formError, setFormError] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  const current = state.order;
+  const isNewer = current && latest && new Date(latest.updatedAt) > new Date(current.updatedAt);
+  if (isNewer && !busy && isSameForm(form, toForm(current))) {
+    setState(prev => ({ ...prev, order: latest }));
+    setForm(toForm(latest));
+  }
 
   useEffect(() => {
     const controller = new AbortController();
     fetchOrder(orderId, controller.signal)
       .then(order => {
         setState({ status: 'ready', order, error: null });
-        setForm({ name: order.customer.name, address: order.customer.address, status: order.status });
+        setForm(toForm(order));
       })
       .catch(error => {
         if (!isCanceled(error)) setState({ status: 'error', order: null, error: getErrorMessage(error) });
@@ -55,7 +66,10 @@ export default function OrderDetails({ orderId, isAdmin, onSave, onDelete }) {
       status: form.status
     });
     setBusy(false);
-    if (saved) setState(prev => ({ ...prev, order: saved }));
+    if (saved) {
+      setState(prev => ({ ...prev, order: saved }));
+      setForm(toForm(saved));
+    }
   };
 
   const handleDelete = async () => {

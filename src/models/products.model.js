@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
-const { Product } = require('../db/models');
+const { Product, OrderItem } = require('../db/models');
+const ApiError = require('../utils/ApiError');
 
 const escapeLike = value => value.replace(/[\\%_]/g, ch => `\\${ch}`);
 
@@ -52,6 +53,10 @@ const replace = async (id, data) => {
 const remove = async id => {
   const product = await Product.findByPk(id);
   if (!product) return null;
+  const inOrders = await OrderItem.count({ where: { productId: id } });
+  if (inOrders > 0) {
+    throw ApiError.conflict('Товар есть в оформленных заказах, удалить его нельзя. Обнулите остаток, чтобы снять товар с продажи');
+  }
   await product.destroy();
   return product;
 };
