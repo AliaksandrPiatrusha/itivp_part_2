@@ -2,15 +2,8 @@ const Product = require('../models/Product');
 const Cart = require('../models/Cart');
 const ApiError = require('../../utils/ApiError');
 const {
-  requireFields, parseObjectId, queryString, escapeRegex
+  requireFields, requireString, optionalString, validateProduct, parseObjectId, queryString, escapeRegex
 } = require('../../utils/validators');
-
-const FIELDS = ['title', 'category', 'sizes', 'color', 'price', 'stock', 'discountPercent', 'tags'];
-
-const pick = body => FIELDS.reduce((acc, f) => {
-  if (body[f] !== undefined) acc[f] = body[f];
-  return acc;
-}, {});
 
 const parsePaging = ({ limit, offset }) => {
   const result = { limit: null, offset: 0 };
@@ -66,16 +59,27 @@ const getOne = async (req, res) => {
   res.json({ data: product });
 };
 
+const parseTags = tags => {
+  if (!Array.isArray(tags) || tags.length > 20) {
+    throw ApiError.badRequest('Поле tags должно быть массивом (не более 20 тегов)');
+  }
+  return tags.map(t => requireString(t, 'tags[]', 30));
+};
+
+const validateBody = body => ({
+  ...validateProduct(body),
+  ...(body.tags !== undefined && { tags: parseTags(body.tags) })
+});
+
 const create = async (req, res) => {
-  requireFields(req.body, ['title', 'category', 'sizes', 'price']);
-  const product = await Product.create(pick(req.body));
+  const product = await Product.create(validateBody(req.body));
   res.status(201).location(`/api/mongo/products/${product.id}`).json({ data: product });
 };
 
 const replace = async (req, res) => {
   const id = parseObjectId(req.params.id);
   requireFields(req.body, ['title', 'category', 'sizes', 'price', 'stock']);
-  const product = await Product.findByIdAndUpdate(id, pick(req.body), { new: true, runValidators: true });
+  const product = await Product.findByIdAndUpdate(id, validateBody(req.body), { new: true, runValidators: true });
   if (!product) throw ApiError.notFound(`Товар с id=${id} не найден`);
   res.json({ data: product });
 };
@@ -98,7 +102,7 @@ const addReview = async (req, res) => {
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     throw ApiError.badRequest('Поле rating должно быть целым числом от 1 до 5');
   }
-  const comment = typeof req.body.comment === 'string' ? req.body.comment : '';
+  const comment = optionalString(req.body.comment, 'comment', 1000);
 
   const product = await Product.findByIdAndUpdate(
     id,

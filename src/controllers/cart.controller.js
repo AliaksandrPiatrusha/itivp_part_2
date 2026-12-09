@@ -1,7 +1,7 @@
 const cart = require('../models/cart.model');
 const products = require('../models/products.model');
 const ApiError = require('../utils/ApiError');
-const { parseId, requireFields, requirePositiveInt } = require('../utils/validators');
+const { parseId, requireFields, requirePositiveInt, requireString } = require('../utils/validators');
 
 const payload = async (userId, itemId) => {
   const items = await cart.getItems(userId);
@@ -16,14 +16,16 @@ const view = async (req, res) => {
 
 const addItem = async (req, res) => {
   requireFields(req.body, ['productId', 'size', 'quantity']);
-  const { productId, size, quantity } = req.body;
+  const { size, quantity } = req.body;
+  const productId = parseId(req.body.productId);
+  requireString(size, 'size', 10);
+  requirePositiveInt(quantity, 'quantity');
 
-  const product = await products.findById(Number(productId));
+  const product = await products.findById(productId);
   if (!product) throw ApiError.badRequest(`Товар с id=${productId} не существует`);
   if (!product.sizes.includes(size)) {
     throw ApiError.badRequest(`Размер ${size} недоступен для этого товара`, product.sizes);
   }
-  requirePositiveInt(quantity, 'quantity');
 
   await cart.addItem({
     userId: req.user.id,

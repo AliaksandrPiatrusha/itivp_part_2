@@ -3,17 +3,12 @@ const Cart = require('../models/Cart');
 const Product = require('../models/Product');
 const ApiError = require('../../utils/ApiError');
 const {
-  requireFields, requirePositiveInt, requireAddress, parseObjectId, queryString, escapeRegex
+  requireFields, requirePositiveInt, validateCustomer, parseObjectId, queryString, escapeRegex
 } = require('../../utils/validators');
 
 const STATUSES = Order.STATUSES;
 
 const isAdmin = req => req.user.role === 'admin';
-
-const pickCustomer = source => ['name', 'email', 'phone', 'address'].reduce((acc, f) => {
-  if (typeof source[f] === 'string') acc[f] = source[f];
-  return acc;
-}, {});
 
 const requireStatus = status => {
   if (!STATUSES.includes(status)) throw ApiError.badRequest(`Недопустимый статус: ${status}`, STATUSES);
@@ -90,9 +85,7 @@ const releaseStock = items => Promise.all(items.map(i =>
 
 const checkout = async (req, res) => {
   requireFields(req.body, ['customer']);
-  const customer = { email: req.user.email, ...pickCustomer(req.body.customer) };
-  requireFields(customer, ['name', 'email', 'address']);
-  requireAddress(customer.address);
+  const customer = validateCustomer(req.body.customer, req.user.email);
 
   const cart = await Cart.findOne({ userId: req.user.id });
   if (!cart || cart.items.length === 0) throw ApiError.badRequest('Корзина пуста, заказ не может быть создан');
@@ -132,9 +125,7 @@ const parseItems = items => {
 const replace = async (req, res) => {
   const id = parseObjectId(req.params.id);
   requireFields(req.body, ['customer', 'items', 'status']);
-  const customer = pickCustomer(req.body.customer);
-  requireFields(customer, ['name', 'email', 'address']);
-  requireAddress(customer.address);
+  const customer = validateCustomer(req.body.customer);
   requireStatus(req.body.status);
   const items = parseItems(req.body.items);
 

@@ -2,20 +2,17 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const users = require('../models/users.model');
 const ApiError = require('../utils/ApiError');
-const { requireFields } = require('../utils/validators');
+const { requireFields, requireEmail } = require('../utils/validators');
 
 const SALT_ROUNDS = 10;
 const MIN_PASSWORD_LENGTH = 6;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_PASSWORD_BYTES = 72;
 
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', SALT_ROUNDS);
 
-const normalizeEmail = email => String(email).trim().toLowerCase();
-
 const validateCredentials = body => {
   requireFields(body, ['email', 'password']);
-  const email = normalizeEmail(body.email);
-  if (!EMAIL_RE.test(email)) throw ApiError.badRequest('Некорректный email');
+  const email = requireEmail(body.email);
   if (typeof body.password !== 'string') throw ApiError.badRequest('Поле password должно быть строкой');
   return { email, password: body.password };
 };
@@ -31,6 +28,9 @@ const register = async (req, res) => {
   const { email, password } = validateCredentials(req.body);
   if (password.length < MIN_PASSWORD_LENGTH) {
     throw ApiError.badRequest(`Пароль должен содержать не менее ${MIN_PASSWORD_LENGTH} символов`);
+  }
+  if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
+    throw ApiError.badRequest(`Пароль должен быть не длиннее ${MAX_PASSWORD_BYTES} байт`);
   }
   if (await users.findByEmailWithHash(email)) {
     throw ApiError.conflict('Пользователь с таким email уже зарегистрирован');

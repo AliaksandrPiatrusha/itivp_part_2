@@ -3,7 +3,7 @@ const cart = require('../models/cart.model');
 const products = require('../models/products.model');
 const notifier = require('../realtime/notifier');
 const ApiError = require('../utils/ApiError');
-const { parseId, requireFields, requireAddress } = require('../utils/validators');
+const { parseId, requireFields, validateCustomer, validateOrderItems } = require('../utils/validators');
 
 const isAdmin = req => req.user.role === 'admin';
 
@@ -24,9 +24,7 @@ const getOne = async (req, res) => {
 
 const checkout = async (req, res) => {
   requireFields(req.body, ['customer']);
-  const customer = { email: req.user.email, ...req.body.customer };
-  requireFields(customer, ['name', 'email', 'address']);
-  requireAddress(customer.address);
+  const customer = validateCustomer(req.body.customer, req.user.email);
 
   const items = await cart.getItems(req.user.id);
   if (items.length === 0) throw ApiError.badRequest('Корзина пуста, заказ не может быть создан');
@@ -44,18 +42,14 @@ const checkout = async (req, res) => {
 const replace = async (req, res) => {
   const id = parseId(req.params.id);
   requireFields(req.body, ['customer', 'items', 'status']);
-  requireFields(req.body.customer, ['name', 'email', 'address']);
-  requireAddress(req.body.customer.address);
-
-  const { items, status } = req.body;
-  if (!Array.isArray(items) || items.length === 0) {
-    throw ApiError.badRequest('Поле items должно быть непустым массивом');
-  }
+  const customer = validateCustomer(req.body.customer);
+  const items = validateOrderItems(req.body.items);
+  const { status } = req.body;
   if (!orders.STATUSES.includes(status)) {
     throw ApiError.badRequest(`Недопустимый статус: ${status}`, orders.STATUSES);
   }
 
-  const updated = await orders.replace(id, { customer: req.body.customer, items, status });
+  const updated = await orders.replace(id, { customer, items, status });
   if (!updated) throw ApiError.notFound(`Заказ с id=${id} не найден`);
   res.json({ data: updated });
   notifier.toUserAndAdmins(updated.userId, 'order:updated', updated);
