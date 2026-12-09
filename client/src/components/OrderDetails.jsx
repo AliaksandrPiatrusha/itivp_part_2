@@ -1,0 +1,98 @@
+import { useEffect, useState } from 'react';
+import { fetchOrder, getErrorMessage, isCanceled } from '../api';
+import { formatPrice } from '../data/catalog';
+import { ORDER_STATUSES } from '../hooks/useOrders';
+
+const ADDRESS_PREFIX_RE = /^(г\.|ул\.)/i;
+
+export default function OrderDetails({ orderId, isAdmin, onSave, onDelete }) {
+  const [state, setState] = useState({ status: 'loading', order: null, error: null });
+  const [form, setForm] = useState(null);
+  const [formError, setFormError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchOrder(orderId, controller.signal)
+      .then(order => {
+        setState({ status: 'ready', order, error: null });
+        setForm({ name: order.customer.name, address: order.customer.address, status: order.status });
+      })
+      .catch(error => {
+        if (!isCanceled(error)) setState({ status: 'error', order: null, error: getErrorMessage(error) });
+      });
+    return () => controller.abort();
+  }, [orderId]);
+
+  if (state.status === 'loading') {
+    return <p className="placeholder"><span className="spinner" aria-hidden="true" />Загрузка заказа…</p>;
+  }
+  if (state.status === 'error') {
+    return <p className="error" role="alert">Не удалось загрузить заказ: {state.error}</p>;
+  }
+
+  const { order } = state;
+
+  const handleChange = e => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+
+  const handleSave = async e => {
+    e.preventDefault();
+    const name = form.name.trim();
+    const address = form.address.trim();
+    if (!name || !address) {
+      setFormError('Заполните имя и адрес');
+      return;
+    }
+    if (!ADDRESS_PREFIX_RE.test(address)) {
+      setFormError('Адрес должен начинаться с «г.» или «ул.»');
+      return;
+    }
+    setFormError(null);
+    setBusy(true);
+    const saved = await onSave(order.id, {
+      customer: { ...order.customer, name, address },
+      items: order.items.map(({ productId, title, size, price, quantity }) => ({ productId, title, size, price, quantity })),
+      status: form.status
+    });
+    setBusy(false);
+    if (saved) setState(prev => ({ ...prev, order: saved }));
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm(`Удалить заказ №${order.id}?`)) return;
+    setBusy(true);
+    const ok = await onDelete(order.id);
+    if (!ok) setBusy(false);
+  };
+
+  return (
+    <div className="order-details">
+      <ul className="order-items">
+        {order.items.map(item => (
+          <li key={item.id}>
+            <span>{item.title} · {item.size} × {item.quantity}</span>
+            <span>{formatPrice(item.price * item.quantity)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted">{order.customer.email}{order.customer.phone ? ` · ${order.customer.phone}` : ''}</p>
+
+      {isAdmin ? (
+        <form className="checkout-form" onSubmit={handleSave} noValidate>
+          <input name="name" value={form.name} onChange={handleChange} aria-label="Имя получателя" />
+          <input name="address" value={form.address} onChange={handleChange} aria-label="Адрес доставки" />
+          <select name="status" value={form.status} onChange={handleChange} aria-label="Статус заказа">
+            {Object.entries(ORDER_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {formError && <p className="error" role="alert">{formError}</p>}
+          <div className="item-actions">
+            <button type="submit" className="btn btn-primary" disabled={busy}>Сохранить</button>
+            <button type="button" className="btn btn-danger" onClick={handleDelete} disabled={busy}>Удалить заказ</button>
+          </div>
+        </form>
+      ) : (
+        <p className="muted">Адрес: {order.customer.address}</p>
+      )}
+    </div>
+  );
+}

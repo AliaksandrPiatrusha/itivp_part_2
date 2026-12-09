@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { formatPrice } from '../data/catalog';
 import useOrders, { ORDER_STATUSES } from '../hooks/useOrders';
+import OrderDetails from './OrderDetails';
 
 const VISIBLE_ORDERS = 8;
 const ADDRESS_PREFIX_RE = /^(г\.|ул\.)/i;
@@ -8,7 +9,8 @@ const ADDRESS_PREFIX_RE = /^(г\.|ул\.)/i;
 const dateFormat = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 export default function OrdersPanel({ notify, cartTotal, cartPositions, onCheckout }) {
-  const { orders, status, busy, isAdmin, checkout, setOrderStatus } = useOrders(notify);
+  const { orders, status, busy, isAdmin, checkout, setOrderStatus, saveOrder, removeOrder } = useOrders(notify);
+  const [openId, setOpenId] = useState(null);
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
 
@@ -71,6 +73,23 @@ export default function OrdersPanel({ notify, cartTotal, cartPositions, onChecko
               </select>
             ) : (
               <span className={`order-status status-${order.status}`}>{ORDER_STATUSES[order.status]}</span>
+            )}
+            <button
+              type="button"
+              className="link order-toggle"
+              onClick={() => setOpenId(id => (id === order.id ? null : order.id))}
+              aria-expanded={openId === order.id}
+            >
+              {openId === order.id ? 'Скрыть' : 'Подробнее'}
+            </button>
+            {openId === order.id && (
+              <OrderDetails
+                key={order.updatedAt}
+                orderId={order.id}
+                isAdmin={isAdmin}
+                onSave={saveOrder}
+                onDelete={removeOrder}
+              />
             )}
           </li>
         ))}

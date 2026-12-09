@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { changeOrderStatus, checkoutOrder, fetchOrders, getErrorMessage, isCanceled } from '../api';
+import { changeOrderStatus, checkoutOrder, deleteOrder, fetchOrders, getErrorMessage, isCanceled, updateOrder } from '../api';
 import { formatPrice } from '../data/catalog';
 import { useRealtime, useSocketEvent } from '../realtime/context';
 
@@ -86,5 +86,29 @@ export default function useOrders(notify) {
     }
   }, [notify]);
 
-  return { orders, status, busy, isAdmin, checkout, setOrderStatus };
+  const saveOrder = useCallback(async (id, data) => {
+    try {
+      const order = await updateOrder(id, data);
+      setOrders(prev => upsert(prev, order));
+      notify('success', `Заказ №${id} сохранён`);
+      return order;
+    } catch (error) {
+      notify('error', `Не удалось сохранить заказ №${id}: ${getErrorMessage(error)}`);
+      return null;
+    }
+  }, [notify]);
+
+  const removeOrder = useCallback(async id => {
+    try {
+      await deleteOrder(id);
+      setOrders(prev => prev.filter(o => o.id !== id));
+      notify('success', `Заказ №${id} удалён`);
+      return true;
+    } catch (error) {
+      notify('error', `Не удалось удалить заказ №${id}: ${getErrorMessage(error)}`);
+      return false;
+    }
+  }, [notify]);
+
+  return { orders, status, busy, isAdmin, checkout, setOrderStatus, saveOrder, removeOrder };
 }

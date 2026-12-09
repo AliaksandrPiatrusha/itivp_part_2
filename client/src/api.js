@@ -54,6 +54,11 @@ export const fetchProducts = ({ search, category, limit, offset } = {}, signal) 
   });
 
 
+export const createProduct = product => api.post('/products', product).then(unwrap);
+export const updateProduct = (id, product) => api.put(`/products/${id}`, product).then(unwrap);
+export const deleteProduct = id => api.delete(`/products/${id}`);
+
+
 export const fetchCart = signal => api.get('/cart', { signal }).then(unwrap);
 export const addCartItem = item => api.post('/cart/items', item).then(unwrap);
 export const updateCartItem = (id, changes) => api.put(`/cart/items/${id}`, changes).then(unwrap);
@@ -64,6 +69,9 @@ export const clearCart = () => api.delete('/cart');
 export const fetchOrders = signal => api.get('/orders', { signal }).then(unwrap);
 export const checkoutOrder = customer => api.post('/orders', { customer }).then(unwrap);
 export const changeOrderStatus = (id, status) => api.patch(`/orders/${id}/status`, { status }).then(unwrap);
+export const fetchOrder = (id, signal) => api.get(`/orders/${id}`, { signal }).then(unwrap);
+export const updateOrder = (id, order) => api.put(`/orders/${id}`, order).then(unwrap);
+export const deleteOrder = id => api.delete(`/orders/${id}`);
 
 
 // baseURL может быть относительным (/api в Docker за nginx) — тогда сокет идёт на тот же домен

@@ -30,7 +30,7 @@ export default function CartList({ notify }) {
   useEffect(() => {
     const previous = document.title;
     const count = items.reduce((sum, i) => sum + i.quantity, 0);
-    document.title = isLoading ? 'Загрузка корзины…' : `Корзина (${count}) — Магазин одежды`;
+    document.title = isLoading ? 'Загрузка корзины…' : `Корзина (${count}) — MyBasket`;
     return () => {
       document.title = previous;
     };

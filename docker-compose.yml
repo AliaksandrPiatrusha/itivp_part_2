@@ -43,6 +43,8 @@ services:
       DB_SSL: "false"
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@shop.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+      DEMO_USER_EMAIL: ${DEMO_USER_EMAIL:-user@shop.local}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-User123!}
     networks: [backend-net]
     depends_on:
       postgres:
