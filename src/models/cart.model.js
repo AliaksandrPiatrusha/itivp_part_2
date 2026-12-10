@@ -1,32 +1,35 @@
 const { Op, UniqueConstraintError } = require('sequelize');
 const { sequelize, CartItem, Product } = require('../db/models');
 const ApiError = require('../utils/ApiError');
-const { freeStock } = require('../utils/stock');
+const { freeStock, holdsStock } = require('../utils/stock');
 
-const stockError = (inCart, stock, color = '') => {
-  const what = color ? `цвета «${color}» ` : '';
-  if (stock <= 0) return ApiError.conflict(color ? `Товара цвета «${color}» нет на складе` : 'Товара нет на складе', { stock, inCart });
+const variantName = (color, size) =>
+  [color ? `цвета «${color}»` : '', size ? `размера ${size}` : ''].filter(Boolean).join(' ');
+
+const stockError = (inCart, stock, color = '', size = '') => {
+  const what = variantName(color, size);
+  if (stock <= 0) return ApiError.conflict(what ? `Товара ${what} нет на складе` : 'Товара нет на складе', { stock, inCart });
   return ApiError.conflict(inCart > 0
     ? `В корзине уже ${inCart} из ${stock} доступных ${what}`.trim()
     : `Доступно только ${stock} шт. ${what}`.trim(), { stock, inCart });
 };
 
-const quantityInCart = async (userId, productId, { color, excludeId, transaction } = {}) => {
+const quantityInCart = async (userId, productId, { color, size, excludeId, transaction } = {}) => {
   const where = { userId, productId };
   if (color !== undefined) where.color = color;
+  if (size !== undefined) where.size = size;
   if (excludeId !== undefined) where.id = { [Op.ne]: excludeId };
   return (await CartItem.sum('quantity', { where, transaction })) || 0;
 };
 
-const holdsStock = (product, color) => product.colors.length === 0 || product.colors.includes(color);
-
-const changeStock = (product, color, delta, transaction) => {
-  if (delta === 0 || !holdsStock(product, color)) return null;
-  const values = { stock: Math.max(0, product.stock + delta) };
-  if (product.colors.length > 0) {
-    values.colorStock = { ...product.colorStock, [color]: Math.max(0, freeStock(product, color) + delta) };
-  }
-  return product.update(values, { transaction });
+const changeStock = (product, color, size, delta, transaction) => {
+  if (delta === 0 || !holdsStock(product, color, size)) return null;
+  const key = color || '';
+  const bySize = { ...product.variantStock?.[key], [size]: Math.max(0, freeStock(product, color, size) + delta) };
+  return product.update({
+    stock: Math.max(0, product.stock + delta),
+    variantStock: { ...product.variantStock, [key]: bySize }
+  }, { transaction });
 };
 
 const toDTO = item => ({
@@ -39,8 +42,8 @@ const toDTO = item => ({
   imageUrl: item.product ? item.product.imageUrl : '',
   colorImages: item.product ? item.product.colorImages || {} : {},
   sizes: item.product ? item.product.sizes : [item.size],
-  stock: item.product ? freeStock(item.product, item.color) : null,
-  colorStock: item.product ? item.product.colorStock || {} : {},
+  stock: item.product ? freeStock(item.product, item.color, item.size) : null,
+  variantStock: item.product ? item.product.variantStock || {} : {},
   size: item.size,
   price: item.product ? Number(item.product.price) : Number(item.price),
   quantity: item.quantity,
@@ -63,18 +66,18 @@ const findSame = (userId, productId, size, color = '') =>
 
 const lockProduct = (id, transaction) => Product.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
 
-const ensureFree = async (userId, product, color, need, transaction) => {
-  const free = freeStock(product, color);
+const ensureFree = async (userId, product, color, size, need, transaction) => {
+  const free = freeStock(product, color, size);
   if (need <= free) return;
-  const inCart = await quantityInCart(userId, product.id, { color, transaction });
-  throw stockError(inCart, free + inCart, color);
+  const inCart = await quantityInCart(userId, product.id, { color, size, transaction });
+  throw stockError(inCart, free + inCart, color, size);
 };
 
 const addItem = async ({ userId, productId, title, size, color, price, quantity }, retried = false) => {
   try {
     return await sequelize.transaction(async transaction => {
       const product = await lockProduct(productId, transaction);
-      await ensureFree(userId, product, color, quantity, transaction);
+      await ensureFree(userId, product, color, size, quantity, transaction);
 
       const existing = await CartItem.findOne({
         where: { userId, productId, size, color },
@@ -84,7 +87,7 @@ const addItem = async ({ userId, productId, title, size, color, price, quantity 
       const saved = existing
         ? await existing.increment('quantity', { by: quantity, transaction })
         : await CartItem.create({ userId, productId, title, size, color, price, quantity }, { transaction });
-      await changeStock(product, color, -quantity, transaction);
+      await changeStock(product, color, size, -quantity, transaction);
       return saved;
     });
   } catch (err) {
@@ -106,13 +109,14 @@ const updateItem = (userId, id, changes) =>
     if (product) {
       const quantity = changes.quantity ?? item.quantity;
       const color = changes.color ?? item.color;
-      if (color === item.color) {
-        await ensureFree(userId, product, color, quantity - item.quantity, transaction);
-        await changeStock(product, color, item.quantity - quantity, transaction);
+      const size = changes.size ?? item.size;
+      if (color === item.color && size === item.size) {
+        await ensureFree(userId, product, color, size, quantity - item.quantity, transaction);
+        await changeStock(product, color, size, item.quantity - quantity, transaction);
       } else {
-        await ensureFree(userId, product, color, quantity, transaction);
-        await changeStock(product, item.color, item.quantity, transaction);
-        await changeStock(product, color, -quantity, transaction);
+        await ensureFree(userId, product, color, size, quantity, transaction);
+        await changeStock(product, item.color, item.size, item.quantity, transaction);
+        await changeStock(product, color, size, -quantity, transaction);
       }
     }
     return item.update(changes, { transaction });
@@ -121,7 +125,7 @@ const updateItem = (userId, id, changes) =>
 const release = async (items, transaction) => {
   for (const item of items) {
     const product = await lockProduct(item.productId, transaction);
-    if (product) await changeStock(product, item.color, item.quantity, transaction);
+    if (product) await changeStock(product, item.color, item.size, item.quantity, transaction);
   }
 };
 

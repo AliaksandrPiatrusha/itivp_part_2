@@ -46,9 +46,21 @@ function ProductCard({ product, preferColor }) {
   } else if (picking) {
     action = (
       <div className="size-picker" role="group" aria-label={`Размер для «${product.title}»`}>
-        {product.sizes.map(s => (
-          <button key={s} type="button" className="chip" onClick={() => add(s)}>{s}</button>
-        ))}
+        {product.sizes.map(s => {
+          const out = stockOf(product, color, s) < 1;
+          return (
+            <button
+              key={s}
+              type="button"
+              className={`chip ${out ? 'sold-out' : ''}`}
+              onClick={() => add(s)}
+              disabled={out}
+              title={out ? `${s} — нет в наличии` : `${s} — ${stockOf(product, color, s)} шт.`}
+            >
+              {s}
+            </button>
+          );
+        })}
         <button type="button" className="chip chip-close" onClick={() => setPicking(false)} aria-label="Закрыть">×</button>
       </div>
     );

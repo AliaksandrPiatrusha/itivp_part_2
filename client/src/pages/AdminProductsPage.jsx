@@ -4,7 +4,7 @@ import { createProduct, deleteProduct, fetchProducts, getErrorMessage, isCancele
 import PhotoField from '../components/PhotoField';
 import ProductImage from '../components/ProductImage';
 import { CATEGORIES, categoryLabel, formatPrice, formatRating } from '../data/catalog';
-import { IMAGE_URL_RE, PALETTE, colorHex, photoOf } from '../data/colors';
+import { IMAGE_URL_RE, PALETTE, colorHex, photoOf, stockOf } from '../data/colors';
 import useDebounce from '../hooks/useDebounce';
 
 const PAGE_SIZE = 10;
@@ -20,8 +20,7 @@ const EMPTY_FORM = {
   imageUrl: '',
   colorImages: {},
   price: '',
-  stock: '0',
-  colorStock: {},
+  variantStock: {},
   discountPercent: '0'
 };
 
@@ -34,8 +33,8 @@ const toForm = product => ({
   imageUrl: product.imageUrl || '',
   colorImages: { ...product.colorImages },
   price: String(product.price),
-  stock: String(product.stock),
-  colorStock: Object.fromEntries(product.colors.map(c => [c, String(product.colorStock?.[c] ?? 0)])),
+  variantStock: Object.fromEntries((product.colors.length ? product.colors : ['']).map(c =>
+    [c, Object.fromEntries(product.sizes.map(s => [s, String(product.variantStock?.[c]?.[s] ?? 0)]))])),
   discountPercent: String(product.discountPercent ?? 0)
 });
 
@@ -65,18 +64,21 @@ const parseForm = form => {
     if (url) colorImages[color] = url;
   }
   if (!Number.isFinite(price) || price <= 0) return { error: 'Цена должна быть положительным числом' };
-  const colorStock = {};
-  for (const color of colors) {
-    const count = Number(form.colorStock[color] ?? 0);
-    if (!Number.isInteger(count) || count < 0) return { error: `Остаток цвета «${color}» должен быть целым неотрицательным числом` };
-    colorStock[color] = count;
+  const variantStock = {};
+  for (const color of colors.length ? colors : ['']) {
+    variantStock[color] = {};
+    for (const size of sizes) {
+      const count = Number(form.variantStock[color]?.[size] || 0);
+      if (!Number.isInteger(count) || count < 0) {
+        return { error: `Остаток ${color ? `«${color}», ` : ''}размер ${size}: целое неотрицательное число` };
+      }
+      variantStock[color][size] = count;
+    }
   }
-  const stock = colors.length > 0 ? Object.values(colorStock).reduce((sum, n) => sum + n, 0) : Number(form.stock);
-  if (!Number.isInteger(stock) || stock < 0) return { error: 'Остаток должен быть целым неотрицательным числом' };
   if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
     return { error: 'Скидка должна быть целым числом от 0 до 100' };
   }
-  return { data: { title, category: form.category, sizes, colors, description, imageUrl, colorImages, price, stock, colorStock, discountPercent } };
+  return { data: { title, category: form.category, sizes, colors, description, imageUrl, colorImages, price, variantStock, discountPercent } };
 };
 
 export default function AdminProductsPage({ notify }) {
@@ -136,8 +138,8 @@ export default function AdminProductsPage({ notify }) {
 
   const handleChange = e => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
   const setImageUrl = value => setForm(prev => ({ ...prev, imageUrl: value }));
-  const setColorStock = (color, value) =>
-    setForm(prev => ({ ...prev, colorStock: { ...prev.colorStock, [color]: value } }));
+  const setVariantStock = (color, size, value) =>
+    setForm(prev => ({ ...prev, variantStock: { ...prev.variantStock, [color]: { ...prev.variantStock[color], [size]: value } } }));
   const setColorImage = (color, value) =>
     setForm(prev => ({ ...prev, colorImages: { ...prev.colorImages, [color]: value } }));
 
@@ -192,6 +194,8 @@ export default function AdminProductsPage({ notify }) {
   };
 
   const previewColors = splitList(form.colors.toLowerCase());
+  const previewSizes = splitList(form.sizes);
+  const stockRows = previewColors.length ? previewColors : [''];
 
   return (
     <div className="admin-layout">
@@ -266,7 +270,7 @@ export default function AdminProductsPage({ notify }) {
                     <td className={`num ${product.stock < 1 ? 'text-danger' : ''}`}>
                       {product.stock}
                       {product.colors.length > 1 && product.colors.map(c => (
-                        <span key={c} className="stock-split">{c} {product.colorStock?.[c] ?? 0}</span>
+                        <span key={c} className="stock-split">{c} {stockOf(product, c)}</span>
                       ))}
                     </td>
                     <td className="num">{formatPrice(product.price)}</td>
@@ -374,36 +378,48 @@ export default function AdminProductsPage({ notify }) {
             <label className="field">Цена, BYN
               <input name="price" type="number" min="0.01" step="0.01" value={form.price} onChange={handleChange} required />
             </label>
-            {previewColors.length === 0 && (
-              <label className="field">Остаток
-                <input name="stock" type="number" min="0" step="1" value={form.stock} onChange={handleChange} />
-              </label>
-            )}
+
             <label className="field">Скидка, %
               <input name="discountPercent" type="number" min="0" max="100" step="1" value={form.discountPercent} onChange={handleChange} />
             </label>
           </div>
-          {previewColors.length > 0 && (
+          {previewSizes.length > 0 && (
             <fieldset className="photo-fieldset">
-              <legend>Остаток по цветам · всего {previewColors.reduce((sum, c) => sum + (Number(form.colorStock[c]) || 0), 0)} шт.</legend>
-              <div className="color-stock-grid">
-                {previewColors.map(color => (
-                  <label key={color} className="field">
-                    <span><span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(color) }} />{color}</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="1"
-                      value={form.colorStock[color] ?? '0'}
-                      onChange={e => setColorStock(color, e.target.value)}
-                      aria-label={`Остаток цвета «${color}»`}
-                    />
-                  </label>
-                ))}
-              </div>
+              <legend>Остаток по цветам и размерам · всего {stockRows.reduce((sum, c) => sum + previewSizes.reduce((s, size) => s + (Number(form.variantStock[c]?.[size]) || 0), 0), 0)} шт.</legend>
+              <table className="stock-matrix">
+                <thead>
+                  <tr>
+                    <th scope="col"><span className="visually-hidden">Цвет</span></th>
+                    {previewSizes.map(size => <th key={size} scope="col">{size}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {stockRows.map(color => (
+                    <tr key={color || 'all'}>
+                      <th scope="row">
+                        {color
+                          ? <span className="item-color"><span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(color) }} />{color}</span>
+                          : 'Остаток'}
+                      </th>
+                      {previewSizes.map(size => (
+                        <td key={size}>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={form.variantStock[color]?.[size] ?? ''}
+                            placeholder="0"
+                            onChange={e => setVariantStock(color, size, e.target.value)}
+                            aria-label={`Остаток${color ? ` «${color}»` : ''}, размер ${size}`}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </fieldset>
-          )}
-          {formError && <p className="error" role="alert">{formError}</p>}
+          )}          {formError && <p className="error" role="alert">{formError}</p>}
           <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving && <span className="spinner spinner-sm spinner-inverse" aria-hidden="true" />}
             {editingId ? 'Сохранить' : 'Добавить товар'}

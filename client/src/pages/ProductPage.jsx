@@ -24,8 +24,8 @@ function ProductView({ product, notify, initialColor }) {
 
   const isFavorite = Boolean(shop?.favorites.ids.has(product.id));
   const inCart = shop?.cart.inCart[product.id] || 0;
-  const inCartColor = shop?.cart.inCart[`${product.id}|${color}`] || 0;
-  const available = stockOf(product, color);
+  const inCartVariant = shop?.cart.inCart[size ? `${product.id}|${color}|${size}` : `${product.id}|${color}`] || 0;
+  const available = stockOf(product, color, size);
   const soldOut = product.colors.filter(c => stockOf(product, c) < 1);
   const maxQuantity = Math.min(MAX_QUANTITY, available);
   const href = `/products/${product.id}`;
@@ -67,16 +67,18 @@ function ProductView({ product, notify, initialColor }) {
     navigate({ search: `?color=${encodeURIComponent(value)}` }, { replace: true });
   };
 
-  const inColor = product.colors.length > 0 && color ? ` в цвете «${color}»` : '';
+  const variant = [product.colors.length > 0 && color ? `в цвете «${color}»` : '', size ? `размера ${size}` : '']
+    .filter(Boolean).join(' ');
+  const inVariant = variant ? ` ${variant}` : '';
   let stockText;
   if (product.stock < 1) stockText = <span className="stock stock-out">Нет в наличии</span>;
-  else if (available < 1) stockText = <span className="stock stock-out">Нет{inColor}</span>;
-  else if (available <= 5) stockText = <span className="stock stock-low">Осталось {available} шт.{inColor}</span>;
-  else stockText = <span className="stock stock-in">В наличии {available} шт.{inColor}</span>;
+  else if (available < 1) stockText = <span className="stock stock-out">Нет{inVariant}</span>;
+  else if (available <= 5) stockText = <span className="stock stock-low">Осталось {available} шт.{inVariant}</span>;
+  else stockText = <span className="stock stock-in">В наличии {available} шт.{inVariant}</span>;
 
   let addLabel = 'Добавить в корзину';
   if (product.stock < 1) addLabel = 'Нет в наличии';
-  else if (available < 1) addLabel = shop && inCartColor > 0 ? 'Всё уже в корзине' : 'Нет в этом цвете';
+  else if (available < 1) addLabel = shop && inCartVariant > 0 ? 'Всё уже в корзине' : size ? 'Нет этого размера' : 'Нет в этом цвете';
 
   return (
     <div className="product-page">
@@ -134,18 +136,23 @@ function ProductView({ product, notify, initialColor }) {
           <div className="option-block">
             <span className="option-label">Размер: <strong>{size || 'не выбран'}</strong></span>
             <div className="chips" role="radiogroup" aria-label="Размер">
-              {product.sizes.map(s => (
-                <button
-                  key={s}
-                  type="button"
-                  role="radio"
-                  aria-checked={size === s}
-                  className={`chip chip-lg ${size === s ? 'active' : ''}`}
-                  onClick={() => { setSize(s); setError(null); }}
-                >
-                  {s}
-                </button>
-              ))}
+              {product.sizes.map(s => {
+                const left = stockOf(product, color, s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    role="radio"
+                    aria-checked={size === s}
+                    aria-label={left < 1 ? `${s}, нет в наличии` : `${s}, ${left} шт.`}
+                    title={left < 1 ? 'Нет в наличии' : `${left} шт.`}
+                    className={`chip chip-lg ${size === s ? 'active' : ''} ${left < 1 ? 'sold-out' : ''}`}
+                    onClick={() => { setSize(s); setError(null); }}
+                  >
+                    {s}
+                  </button>
+                );
+              })}
             </div>
             {!size && product.sizes.length > 1 && (
               <button type="button" className="link small" onClick={() => setSize(defaultSize(product.sizes))}>

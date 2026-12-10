@@ -49,10 +49,13 @@ describe('Корзина: полный CRUD', () => {
     await api().put(`/api/cart/items/${itemId}`).set(bearer(tokens.userToken)).send({ quantity: 3 });
   });
 
-  test('POST сверх остатка на складе возвращает 409', async () => {
+  test('POST сверх остатка размера возвращает 409, у другого размера свой остаток', async () => {
     const res = await api().post('/api/cart/items').set(bearer(tokens.userToken))
-      .send({ productId: product.id, size: 'S', quantity: 3 });
+      .send({ productId: product.id, size: 'L', quantity: 3 });
     expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('В корзине уже 3 из 5 доступных размера L');
+    const other = await api().get(`/api/products/${product.id}`);
+    expect(other.body.data.variantStock).toEqual({ '': { S: 5, M: 5, L: 2 } });
   });
 
   test.each([

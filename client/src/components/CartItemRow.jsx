@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MAX_QUANTITY, categoryLabel, formatPrice } from '../data/catalog';
-import { colorHex, photoOf } from '../data/colors';
+import { colorHex, photoOf, stockOf } from '../data/colors';
 import validateItem from '../utils/validateItem';
 import ProductImage from './ProductImage';
 
@@ -77,7 +77,11 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
             <label className="field">
               <span>Размер</span>
               <select name="size" value={draft.size} onChange={handleChange} autoFocus>
-                {item.sizes.map(s => <option key={s} value={s}>{s}</option>)}
+                {item.sizes.map(s => {
+                  const own = s === item.size && draft.color === (item.color || '') ? item.quantity : 0;
+                  const left = stockOf(item, draft.color, s) + own;
+                  return <option key={s} value={s} disabled={left < 1}>{left < 1 ? `${s} — нет` : `${s} — до ${left} шт.`}</option>;
+                })}
               </select>
             </label>
             <label className="field">

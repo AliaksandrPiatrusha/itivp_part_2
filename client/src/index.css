@@ -207,9 +207,14 @@ a.btn-primary { color: var(--accent-text); }
   opacity: 0.55;
 }
 .swatch.sold-out.active { opacity: 1; }
+.chip.sold-out { color: var(--muted); text-decoration: line-through; border-style: dashed; }
+.chip.sold-out.active { color: inherit; }
+.chip.sold-out:disabled { cursor: not-allowed; opacity: 0.6; }
+.stock-matrix { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.stock-matrix th, .stock-matrix td { padding: 3px 4px; text-align: center; }
+.stock-matrix th:first-child { text-align: left; white-space: nowrap; font-weight: 500; }
+.stock-matrix input { width: 100%; min-width: 46px; padding: 4px 6px; text-align: right; }
 .stock-split { display: block; font-size: 0.78rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
-.color-stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-.color-stock-grid .field span { display: inline-flex; align-items: center; gap: 6px; }
 .swatch-static { cursor: default; display: inline-block; }
 .swatches-sm .swatch { --size: 16px; border-width: 2px; }
 .swatches-lg .swatch { --size: 36px; border-width: 3px; }

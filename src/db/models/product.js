@@ -28,7 +28,7 @@ module.exports = (sequelize, DataTypes) => {
       }
     },
     stock: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
-    colorStock: { type: DataTypes.JSON, allowNull: false, defaultValue: {} },
+    variantStock: { type: DataTypes.JSON, allowNull: false, defaultValue: {} },
     discountPercent: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
   }, {
     sequelize,

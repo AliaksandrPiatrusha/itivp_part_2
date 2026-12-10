@@ -1,20 +1,38 @@
-const splitEvenly = (total, colors) =>
-  Object.fromEntries(colors.map((c, i) =>
-    [c, Math.floor(total / colors.length) + (i < total % colors.length ? 1 : 0)]));
+const colorKeys = colors => (colors?.length ? colors : ['']);
 
-const normalizeStock = ({ colors = [], colorStock, stock = 0 }) => {
-  if (colors.length === 0) return { colorStock: {}, stock };
-  const given = colorStock && colors.some(c => Object.hasOwn(colorStock, c));
-  const byColor = given
-    ? Object.fromEntries(colors.map(c => [c, Math.max(0, Number(colorStock[c]) || 0)]))
-    : splitEvenly(stock, colors);
-  return { colorStock: byColor, stock: Object.values(byColor).reduce((sum, n) => sum + n, 0) };
+const sumOf = values => values.reduce((sum, n) => sum + n, 0);
+
+const splitEvenly = (total, colors, sizes) => {
+  const cells = colorKeys(colors).flatMap(c => sizes.map(s => [c, s]));
+  const result = Object.fromEntries(colorKeys(colors).map(c => [c, {}]));
+  cells.forEach(([c, s], i) => {
+    result[c][s] = Math.floor(total / cells.length) + (i < total % cells.length ? 1 : 0);
+  });
+  return result;
 };
 
-const freeStock = (product, color) => {
+const hasAny = (variantStock, colors, sizes) => Boolean(variantStock) &&
+  colorKeys(colors).some(c => variantStock[c] && sizes.some(s => Object.hasOwn(variantStock[c], s)));
+
+const normalizeStock = ({ colors = [], sizes = [], variantStock, stock = 0 }) => {
+  const byVariant = hasAny(variantStock, colors, sizes)
+    ? Object.fromEntries(colorKeys(colors).map(c =>
+      [c, Object.fromEntries(sizes.map(s => [s, Math.max(0, Number(variantStock[c]?.[s]) || 0)]))]))
+    : splitEvenly(stock, colors, sizes);
+  return {
+    variantStock: byVariant,
+    stock: sumOf(Object.values(byVariant).flatMap(bySize => Object.values(bySize)))
+  };
+};
+
+const freeStock = (product, color, size) => {
   if (!product) return 0;
-  if (product.colors?.length > 0) return Number(product.colorStock?.[color]) || 0;
-  return product.stock;
+  return Number(product.variantStock?.[color || '']?.[size]) || 0;
 };
 
-module.exports = { splitEvenly, normalizeStock, freeStock };
+const colorTotal = (product, color) => sumOf(Object.values(product?.variantStock?.[color || ''] || {}).map(Number));
+
+const holdsStock = (product, color, size) =>
+  product.sizes.includes(size) && (product.colors.length === 0 ? !color : product.colors.includes(color));
+
+module.exports = { colorKeys, splitEvenly, normalizeStock, freeStock, colorTotal, holdsStock };

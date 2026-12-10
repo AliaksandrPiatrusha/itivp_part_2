@@ -73,7 +73,7 @@ describe('Валидаторы', () => {
 
   test('validateProduct нормализует товар и задаёт значения по умолчанию', () => {
     expect(v.validateProduct({ title: ' Худи ', category: 'hoodies', sizes: [' M '], price: 10.555 })).toEqual({
-      title: 'Худи', category: 'hoodies', sizes: ['M'], colors: [], description: '', imageUrl: '', colorImages: {}, price: 10.56, stock: 0, colorStock: {}, discountPercent: 0
+      title: 'Худи', category: 'hoodies', sizes: ['M'], colors: [], description: '', imageUrl: '', colorImages: {}, price: 10.56, stock: 0, variantStock: { '': { M: 0 } }, discountPercent: 0
     });
     const base = { title: 'Х', category: 'c', sizes: ['M'], price: 1 };
     expect(v.validateProduct({ ...base, imageUrl: ' /products/hoodie-basic.jpg ' }).imageUrl).toBe('/products/hoodie-basic.jpg');
@@ -92,20 +92,22 @@ describe('Валидаторы', () => {
     expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], price: 1, discountPercent: 5.5 }));
   });
 
-  test('validateProduct ведёт остаток по каждому цвету', () => {
-    const base = { title: 'Х', category: 'c', sizes: ['M'], colors: ['чёрный', 'белый'], price: 1 };
-    expect(v.validateProduct({ ...base, colorStock: { 'Чёрный': 4, 'белый': 0 } }))
-      .toMatchObject({ stock: 4, colorStock: { 'чёрный': 4, 'белый': 0 } });
-    expect(v.validateProduct({ ...base, colorStock: { 'белый': 2 } }))
-      .toMatchObject({ stock: 2, colorStock: { 'чёрный': 0, 'белый': 2 } });
-    expect(v.validateProduct({ ...base, stock: 5 })).toMatchObject({ stock: 5, colorStock: { 'чёрный': 3, 'белый': 2 } });
-    expect(v.validateProduct({ ...base, colors: [], stock: 5, colorStock: undefined })).toMatchObject({ stock: 5, colorStock: {} });
-    expectApiError(() => v.validateProduct({ ...base, colorStock: [1, 2] }));
-    expectApiError(() => v.validateProduct({ ...base, colorStock: { 'красный': 1 } }));
-    expectApiError(() => v.validateProduct({ ...base, colorStock: { 'белый': -1 } }));
-    expectApiError(() => v.validateProduct({ ...base, colorStock: { 'белый': 1.5 } }));
+  test('validateProduct ведёт остаток по каждому цвету и размеру', () => {
+    const base = { title: 'Х', category: 'c', sizes: ['M', 'L'], colors: ['чёрный', 'белый'], price: 1 };
+    expect(v.validateProduct({ ...base, variantStock: { 'Чёрный': { M: 4, L: 1 }, 'белый': { L: 2 } } }))
+      .toMatchObject({ stock: 7, variantStock: { 'чёрный': { M: 4, L: 1 }, 'белый': { M: 0, L: 2 } } });
+    expect(v.validateProduct({ ...base, stock: 6 }))
+      .toMatchObject({ stock: 6, variantStock: { 'чёрный': { M: 2, L: 2 }, 'белый': { M: 1, L: 1 } } });
+    expect(v.validateProduct({ ...base, colors: [], variantStock: { '': { L: 3 } } }))
+      .toMatchObject({ stock: 3, variantStock: { '': { M: 0, L: 3 } } });
+    expectApiError(() => v.validateProduct({ ...base, variantStock: [1, 2] }));
+    expectApiError(() => v.validateProduct({ ...base, variantStock: { 'красный': { M: 1 } } }));
+    expectApiError(() => v.validateProduct({ ...base, variantStock: { 'белый': { XL: 1 } } }));
+    expectApiError(() => v.validateProduct({ ...base, variantStock: { 'белый': 3 } }));
+    expectApiError(() => v.validateProduct({ ...base, variantStock: { 'белый': { M: -1 } } }));
+    expectApiError(() => v.validateProduct({ ...base, variantStock: { 'белый': { M: 1.5 } } }));
+    expectApiError(() => v.validateProduct({ ...base, colors: [], variantStock: { 'белый': { M: 1 } } }));
   });
-
   test('validateCustomer подставляет email по умолчанию и пустой телефон', () => {
     expect(v.validateCustomer({ name: 'Иван', address: 'г. Минск' }, 'a@b.by'))
       .toEqual({ name: 'Иван', email: 'a@b.by', phone: null, address: 'г. Минск' });

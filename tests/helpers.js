@@ -38,16 +38,13 @@ const setupUsers = async () => {
   };
 };
 
-const createProduct = (overrides = {}) => Product.create({
-  title: 'Футболка тестовая',
-  category: 'tshirts',
-  sizes: ['S', 'M', 'L'],
-  colors: [],
-  price: 25.5,
-  stock: 10,
-  discountPercent: 0,
-  ...overrides
-});
+const eachVariant = (colors, sizes, count) =>
+  Object.fromEntries((colors.length ? colors : ['']).map(c => [c, Object.fromEntries(sizes.map(s => [s, count]))]));
+
+const createProduct = ({ stock = 10, ...overrides } = {}) => {
+  const data = { title: 'Футболка тестовая', category: 'tshirts', sizes: ['S', 'M', 'L'], colors: [], price: 25.5, discountPercent: 0, ...overrides };
+  return Product.create({ ...data, variantStock: overrides.variantStock || eachVariant(data.colors, data.sizes, stock) });
+};
 
 const bearer = token => ({ Authorization: `Bearer ${token}` });
 

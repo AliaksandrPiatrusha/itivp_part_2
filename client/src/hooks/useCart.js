@@ -87,8 +87,8 @@ export default function useCart(notify) {
         imageUrl: product.imageUrl,
         colorImages: product.colorImages,
         sizes: product.sizes,
-        stock: Math.max(0, stockOf(product, color) - quantity),
-        colorStock: product.colorStock,
+        stock: Math.max(0, stockOf(product, color, size) - quantity),
+        variantStock: product.variantStock,
         size,
         price: Number(product.price),
         quantity,
@@ -165,8 +165,9 @@ export default function useCart(notify) {
     const byProduct = {};
     for (const i of items) {
       byProduct[i.productId] = (byProduct[i.productId] || 0) + i.quantity;
-      const key = `${i.productId}|${i.color || ''}`;
-      byProduct[key] = (byProduct[key] || 0) + i.quantity;
+      for (const key of [`${i.productId}|${i.color || ''}`, `${i.productId}|${i.color || ''}|${i.size}`]) {
+        byProduct[key] = (byProduct[key] || 0) + i.quantity;
+      }
     }
     return byProduct;
   }, [items]);

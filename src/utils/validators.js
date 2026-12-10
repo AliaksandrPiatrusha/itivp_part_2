@@ -93,21 +93,31 @@ const validateColorImages = (value, colors) => {
   return result;
 };
 
-const validateColorStock = (value, colors) => {
+const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+const validateVariantStock = (value, colors, sizes) => {
   if (value === undefined || value === null) return undefined;
-  if (typeof value !== 'object' || Array.isArray(value)) {
-    throw ApiError.badRequest('Поле colorStock должно быть объектом «цвет → остаток»');
-  }
+  const shape = colors.length > 0 ? '«цвет → размер → остаток»' : '«"" → размер → остаток»';
+  if (!isPlainObject(value)) throw ApiError.badRequest(`Поле variantStock должно быть объектом ${shape}`);
   const result = {};
-  for (const [key, count] of Object.entries(value)) {
+  for (const [key, bySize] of Object.entries(value)) {
     const color = key.trim().toLowerCase();
-    if (!colors.includes(color)) {
-      throw ApiError.badRequest(`В colorStock указан цвет «${key}», которого нет в поле colors`);
+    if (colors.length > 0 ? !colors.includes(color) : color !== '') {
+      throw ApiError.badRequest(colors.length > 0
+        ? `В variantStock указан цвет «${key}», которого нет в поле colors`
+        : 'У товара без цветов остатки задаются под ключом "" (пустая строка)');
     }
-    if (!Number.isInteger(count) || count < 0) {
-      throw ApiError.badRequest(`Остаток цвета «${color}» должен быть целым неотрицательным числом`);
+    if (!isPlainObject(bySize)) throw ApiError.badRequest(`Поле variantStock должно быть объектом ${shape}`);
+    result[color] = {};
+    for (const [size, count] of Object.entries(bySize)) {
+      if (!sizes.includes(size)) {
+        throw ApiError.badRequest(`В variantStock указан размер «${size}», которого нет в поле sizes`);
+      }
+      if (!Number.isInteger(count) || count < 0) {
+        throw ApiError.badRequest(`Остаток ${color ? `цвета «${color}» ` : ''}размера ${size} должен быть целым неотрицательным числом`);
+      }
+      result[color][size] = count;
     }
-    result[color] = count;
   }
   return result;
 };
@@ -152,7 +162,8 @@ const validateProduct = body => {
     price: Math.round(price * 100) / 100,
     ...normalizeStock({
       colors: normalizedColors,
-      colorStock: validateColorStock(body.colorStock, normalizedColors),
+      sizes: normalizedSizes,
+      variantStock: validateVariantStock(body.variantStock, normalizedColors, normalizedSizes),
       stock: stock ?? 0
     }),
     discountPercent: discountPercent ?? 0

@@ -38,7 +38,8 @@ describe('Заказы: полный CRUD', () => {
     order = res.body.data;
 
     await product.reload();
-    expect(product.stock).toBe(8);
+    expect(product.stock).toBe(28);
+    expect(product.variantStock).toEqual({ '': { S: 10, M: 8, L: 10 } });
     const cart = await api().get('/api/cart').set(bearer(tokens.userToken));
     expect(cart.body.data.items).toHaveLength(0);
   });
@@ -110,34 +111,37 @@ describe('Заказы: полный CRUD', () => {
   });
 
   test('товар в корзине забронирован: другим не достаётся, заказ его не списывает повторно', async () => {
-    const scarce = await createProduct({ title: 'Последняя куртка', stock: 2 });
+    const scarce = await createProduct({ title: 'Последняя куртка', variantStock: { '': { S: 1, M: 2, L: 0 } } });
     await api().post('/api/cart/items').set(bearer(tokens.userToken)).send({ productId: scarce.id, size: 'M', quantity: 2 });
     await scarce.reload();
-    expect(scarce.stock).toBe(0);
+    expect(scarce.variantStock).toEqual({ '': { S: 1, M: 0, L: 0 } });
+    expect(scarce.stock).toBe(1);
 
     const rival = await api().post('/api/cart/items').set(bearer(tokens.otherToken)).send({ productId: scarce.id, size: 'M', quantity: 1 });
     expect(rival.status).toBe(409);
-    expect(rival.body.error.message).toBe('Товара нет на складе');
+    expect(rival.body.error.message).toBe('Товара размера M нет на складе');
+    const otherSize = await api().post('/api/cart/items').set(bearer(tokens.otherToken)).send({ productId: scarce.id, size: 'S', quantity: 1 });
+    expect(otherSize.status).toBe(201);
+    await api().delete('/api/cart').set(bearer(tokens.otherToken));
 
     const res = await api().post('/api/orders').set(bearer(tokens.userToken)).send({ customer });
     expect(res.status).toBe(201);
     await scarce.reload();
-    expect(scarce.stock).toBe(0);
+    expect(scarce.stock).toBe(1);
   });
 
-  test('очистка корзины возвращает товар на склад', async () => {
-    const coat = await createProduct({ title: 'Пальто', colors: ['чёрный', 'бежевый'], stock: 4 });
-    await api().post('/api/cart/items').set(bearer(tokens.userToken)).send({ productId: coat.id, size: 'M', color: 'бежевый', quantity: 2 });
+  test('очистка корзины возвращает товар на склад в тот же цвет и размер', async () => {
+    const coat = await createProduct({ title: 'Пальто', colors: ['чёрный', 'бежевый'], sizes: ['M', 'L'], stock: 2 });
+    await api().post('/api/cart/items').set(bearer(tokens.userToken)).send({ productId: coat.id, size: 'L', color: 'бежевый', quantity: 2 });
     await coat.reload();
-    expect(coat.colorStock).toEqual({ 'чёрный': 2, 'бежевый': 0 });
-    expect(coat.stock).toBe(2);
+    expect(coat.variantStock).toEqual({ 'чёрный': { M: 2, L: 2 }, 'бежевый': { M: 2, L: 0 } });
+    expect(coat.stock).toBe(6);
     await api().delete('/api/cart').set(bearer(tokens.userToken));
     await coat.reload();
-    expect(coat.colorStock).toEqual({ 'чёрный': 2, 'бежевый': 2 });
-    expect(coat.stock).toBe(4);
+    expect(coat.variantStock).toEqual({ 'чёрный': { M: 2, L: 2 }, 'бежевый': { M: 2, L: 2 } });
+    expect(coat.stock).toBe(8);
   });
 });
-
 describe('Заказы: валидация', () => {
   beforeAll(() => fillCart(tokens.userToken, 1));
 
