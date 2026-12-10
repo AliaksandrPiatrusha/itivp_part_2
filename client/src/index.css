@@ -213,11 +213,11 @@ a.btn-primary { color: var(--accent-text); }
 .stock-matrix { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .stock-matrix th, .stock-matrix td { padding: 3px 4px; text-align: center; }
 .stock-matrix th:first-child { text-align: left; white-space: nowrap; font-weight: 500; }
-.color-preview { display: flex; align-items: center; gap: 12px; font-weight: 600; }
-.color-preview .swatch { --size: 44px; }
-.colors-table .swatch { --size: 26px; }
-.product-form input[type=color] { height: 42px; padding: 4px; cursor: pointer; }
-.palette-picker .chip { display: inline-flex; align-items: center; gap: 5px; }
+.colors-fieldset .palette-new { flex-wrap: wrap; }
+.colors-fieldset .palette-new .btn { flex: 1 0 100%; }
+.product-colors {list-style: none; margin: 0 0 4px; padding: 0; display: grid; gap: 6px; }
+.product-colors li { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+.product-colors .product-color-name { flex: 1; font-weight: 600; }
 .palette-new { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
 .palette-new input[type=color] { width: 42px; height: 34px; padding: 2px; flex: none; cursor: pointer; }
 .palette-new input[type=text] { flex: 1; min-width: 0; }
@@ -512,7 +512,6 @@ a.btn-primary { color: var(--accent-text); }
 .photo-field-body input[aria-invalid="true"] { border-color: var(--danger); }
 .photo-field-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .photo-field .error { margin: 0; }
-.palette-picker { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -4px; }
 .table-wrap { overflow-x: auto; transition: opacity 0.2s; }
 .table-wrap.is-loading { opacity: 0.5; }
 .admin-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }

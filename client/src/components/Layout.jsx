@@ -51,7 +51,6 @@ function Header() {
             <NavItem to="/orders" icon="orders" label={isAdmin ? 'Все заказы' : 'Заказы'} />
             <NavItem to="/cart" icon="cart" label="Корзина" count={shop?.cart.count} />
             {isAdmin && <NavItem to="/admin/products" icon="admin" label="Товары" />}
-            {isAdmin && <NavItem to="/admin/colors" icon="palette" label="Цвета" />}
             <div className="nav-user">
               <span className="nav-icon"><Icon name="user" /></span>
               <span className="nav-user-email" title={user.email}>{isAdmin ? 'Администратор' : user.email}</span>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createColor, createProduct, deleteProduct, fetchProducts, getErrorMessage, isCanceled, updateProduct } from '../api';
+import { createColor, createProduct, deleteProduct, fetchProducts, getErrorMessage, getStatus, isCanceled, updateProduct } from '../api';
 import PhotoField from '../components/PhotoField';
 import ProductImage from '../components/ProductImage';
 import { CATEGORIES, categoryLabel, formatPrice, formatRating } from '../data/catalog';
@@ -174,27 +174,36 @@ export default function AdminProductsPage({ notify }) {
     });
   };
 
-  const addColor = color => {
-    const list = splitList(form.colors.toLowerCase());
-    if (list.includes(color)) removeColor(color);
-    else setForm(prev => ({ ...prev, colors: [...list, color].join(', ') }));
+  const knownColors = catalog.length ? catalog : palette().map(name => ({ name, hex: colorHex(name) }));
+
+  const changeNewColorName = name => {
+    const known = knownColors.find(c => c.name === name.trim().toLowerCase());
+    setNewColor(prev => ({ name, hex: known ? known.hex : prev.hex }));
   };
 
-  const handleCreateColor = async () => {
+  const handleAddColor = async () => {
     const name = newColor.name.trim().toLowerCase();
     if (!name) return;
-    setCreatingColor(true);
-    try {
-      const created = await createColor({ name, hex: newColor.hex });
-      applyColors([...catalog.filter(c => c.name !== created.name), created]);
-      setForm(prev => ({ ...prev, colors: [...splitList(prev.colors.toLowerCase()), created.name].join(', ') }));
-      setNewColor({ name: '', hex: '#9b9ea6' });
-      notify('success', `Цвет «${created.name}» добавлен в справочник`);
-    } catch (err) {
-      notify('error', `Не удалось добавить цвет: ${getErrorMessage(err)}`);
-    } finally {
-      setCreatingColor(false);
+    if (previewColors.includes(name)) {
+      notify('error', `Цвет «${name}» уже есть у товара`);
+      return;
     }
+    if (!knownColors.some(c => c.name === name)) {
+      setCreatingColor(true);
+      try {
+        const created = await createColor({ name, hex: newColor.hex });
+        applyColors([...catalog.filter(c => c.name !== created.name), created]);
+      } catch (err) {
+        if (getStatus(err) !== 409) {
+          notify('error', `Не удалось добавить цвет: ${getErrorMessage(err)}`);
+          return;
+        }
+      } finally {
+        setCreatingColor(false);
+      }
+    }
+    setForm(prev => ({ ...prev, colors: [...splitList(prev.colors.toLowerCase()), name].join(', ') }));
+    setNewColor({ name: '', hex: '#9b9ea6' });
   };
 
   const handleSubmit = async e => {
@@ -378,42 +387,55 @@ export default function AdminProductsPage({ notify }) {
           <label className="field">Размеры через запятую
             <input name="sizes" value={form.sizes} onChange={handleChange} placeholder="S, M, L" required />
           </label>
-          <label className="field">Цвета через запятую
-            <input name="colors" value={form.colors} onChange={handleChange} placeholder="чёрный, серый" />
-          </label>
-          <div className="palette-picker" aria-label="Быстрый выбор цвета">
-            {(catalog.length ? catalog.map(c => c.name) : palette()).map(c => (
-              <button
-                key={c}
-                type="button"
-                className={`chip chip-sm ${previewColors.includes(c) ? 'active' : ''}`}
-                onClick={() => addColor(c)}
-              >
-                <span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(c) }} />
-                {c}
+          <fieldset className="photo-fieldset colors-fieldset">
+            <legend>Цвета товара</legend>
+            {previewColors.length === 0 && (
+              <p className="muted small">Цветов пока нет — остаток ведётся только по размерам.</p>
+            )}
+            {previewColors.length > 0 && (
+              <ul className="product-colors">
+                {previewColors.map((color, index) => (
+                  <li key={color}>
+                    <span className="swatch swatch-static" style={{ '--swatch': colorHex(color) }} />
+                    <span className="product-color-name">{color}</span>
+                    {index === 0 && <span className="badge">основной</span>}
+                    <button
+                      type="button"
+                      className="remove-color"
+                      onClick={() => removeColor(color)}
+                      aria-label={`Удалить цвет «${color}»`}
+                      title={`Удалить цвет «${color}»`}
+                    >×</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="palette-new">
+              <input
+                type="color"
+                value={newColor.hex}
+                onChange={e => setNewColor(prev => ({ ...prev, hex: e.target.value }))}
+                aria-label="Оттенок цвета"
+              />
+              <input
+                type="text"
+                list="known-colors"
+                value={newColor.name}
+                onChange={e => changeNewColorName(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleAddColor(); } }}
+                placeholder="Цвет, например «синий»"
+                maxLength={30}
+                aria-label="Название цвета"
+              />
+              <datalist id="known-colors">
+                {knownColors.filter(c => !previewColors.includes(c.name)).map(c => <option key={c.name} value={c.name} />)}
+              </datalist>
+              <button type="button" className="btn btn-sm" onClick={handleAddColor} disabled={creatingColor || !newColor.name.trim()}>
+                Добавить цвет
               </button>
-            ))}
-          </div>
-          <div className="palette-new">
-            <input
-              type="color"
-              value={newColor.hex}
-              onChange={e => setNewColor(prev => ({ ...prev, hex: e.target.value }))}
-              aria-label="Оттенок нового цвета"
-            />
-            <input
-              type="text"
-              value={newColor.name}
-              onChange={e => setNewColor(prev => ({ ...prev, name: e.target.value }))}
-              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleCreateColor(); } }}
-              placeholder="Новый цвет, например «мятный»"
-              maxLength={30}
-              aria-label="Название нового цвета"
-            />
-            <button type="button" className="btn btn-sm" onClick={handleCreateColor} disabled={creatingColor || !newColor.name.trim()}>
-              Добавить
-            </button>
-          </div>
+            </div>
+            <p className="muted small">Выберите цвет из подсказок или впишите новый и задайте оттенок. Первый цвет — основной, к нему относится основное фото.</p>
+          </fieldset>
           <label className="field">Описание
             <textarea name="description" value={form.description} onChange={handleChange} rows={4} maxLength={2000} />
           </label>
@@ -468,13 +490,6 @@ export default function AdminProductsPage({ notify }) {
                       <th scope="row">
                         {color ? (
                           <span className="item-color">
-                            <button
-                              type="button"
-                              className="remove-color"
-                              onClick={() => removeColor(color)}
-                              aria-label={`Удалить цвет «${color}»`}
-                              title={`Удалить цвет «${color}»`}
-                            >×</button>
                             <span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(color) }} />
                             {color}
                           </span>
