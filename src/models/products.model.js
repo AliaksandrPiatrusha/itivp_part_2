@@ -104,8 +104,8 @@ const remove = async id => {
 };
 
 const findStocks = async ids => {
-  const rows = await Product.findAll({ where: { id: ids }, attributes: ['id', 'stock'] });
-  return rows.map(p => ({ id: p.id, stock: p.stock }));
+  const rows = await Product.findAll({ where: { id: ids }, attributes: ['id', 'stock', 'colorStock'] });
+  return rows.map(p => ({ id: p.id, stock: p.stock, colorStock: p.colorStock || {} }));
 };
 
 module.exports = { SORTS, findAll, findById, findByIds, create, replace, remove, findStocks };

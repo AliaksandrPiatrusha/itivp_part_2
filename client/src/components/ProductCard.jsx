@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useShop } from '../context/shopContext';
-import { photoOf } from '../data/colors';
+import { photoOf, stockOf } from '../data/colors';
 import { categoryLabel, formatPrice, formatRating, pluralReviews } from '../data/catalog';
 import ColorSwatches from './ColorSwatches';
 import Icon from './Icon';
@@ -16,7 +16,9 @@ function ProductCard({ product, preferColor }) {
   const href = `/products/${product.id}${color ? `?color=${encodeURIComponent(color)}` : ''}`;
   const isFavorite = Boolean(shop?.favorites.ids.has(product.id));
   const inCart = shop?.cart.inCart[product.id] || 0;
-  const available = product.stock - inCart;
+  const inCartColor = shop?.cart.inCart[`${product.id}|${color}`] || 0;
+  const free = stockOf(product, color);
+  const soldOut = product.colors.filter(c => stockOf(product, c) < 1);
 
   const requireLogin = message => navigate('/login', { state: { from: href, message } });
 
@@ -37,10 +39,10 @@ function ProductCard({ product, preferColor }) {
   };
 
   let action;
-  if (product.stock < 1) {
-    action = <button type="button" className="btn btn-block-sm" disabled>Нет в наличии</button>;
-  } else if (shop && available < 1) {
+  if (free < 1 && shop && inCartColor > 0) {
     action = <Link to="/cart" className="btn btn-block-sm">Всё в корзине</Link>;
+  } else if (free < 1) {
+    action = <button type="button" className="btn btn-block-sm" disabled>{product.stock < 1 ? 'Нет в наличии' : 'Нет в этом цвете'}</button>;
   } else if (picking) {
     action = (
       <div className="size-picker" role="group" aria-label={`Размер для «${product.title}»`}>
@@ -64,7 +66,8 @@ function ProductCard({ product, preferColor }) {
       <Link to={href} className="product-card-media">
         <ProductImage src={photoOf(product, color)} category={product.category} title={product.title} color={color} />
         {product.stock < 1 && <span className="ribbon">Нет в наличии</span>}
-        {product.stock > 0 && product.stock <= 5 && <span className="ribbon ribbon-warn">Осталось {product.stock}</span>}
+        {product.stock > 0 && free < 1 && <span className="ribbon">Нет в этом цвете</span>}
+        {free > 0 && free <= 5 && <span className="ribbon ribbon-warn">Осталось {free}</span>}
       </Link>
       <button
         type="button"
@@ -85,7 +88,7 @@ function ProductCard({ product, preferColor }) {
             ? <>{formatRating(product.rating)} <span className="muted">· {pluralReviews(product.reviewsCount)}</span></>
             : <span className="muted">нет отзывов</span>}
         </span>
-        <ColorSwatches colors={product.colors} value={color} onChange={setColor} size="sm" label={`Цвет «${product.title}»`} />
+        <ColorSwatches colors={product.colors} value={color} onChange={setColor} size="sm" label={`Цвет «${product.title}»`} soldOut={soldOut} />
         <div className="product-card-action">{action}</div>
       </div>
     </article>

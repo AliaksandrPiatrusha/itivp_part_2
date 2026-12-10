@@ -63,7 +63,7 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
         <div className="item-main">
           <h3>{item.title}</h3>
           <p className="muted">
-            {formatPrice(item.price)} за шт. · на складе {item.stock ?? '—'} · для этой позиции доступно до {max}
+            {formatPrice(item.price)} за шт. · свободно ещё {item.stock ?? '—'} · для этой позиции доступно до {max}
           </p>
           <div className="edit-grid">
             {colors.length > 0 && (
@@ -117,7 +117,7 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
         </p>
         {overStock && (
           <p className="error stock-warning">
-            На складе {item.stock}, для этой позиции доступно {max}: уменьшите количество
+            Свободно ещё {item.stock}, для этой позиции доступно {max}: уменьшите количество
           </p>
         )}
         <div className="item-actions">

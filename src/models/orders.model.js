@@ -64,13 +64,12 @@ const findById = async id => {
 
 const checkout = ({ userId, customer, items }) =>
   sequelize.transaction(async transaction => {
+    const reserved = await CartItem.findAll({ where: { userId }, transaction, lock: transaction.LOCK.UPDATE });
     for (const item of items) {
-      const product = await Product.findByPk(item.productId, {
-        transaction,
-        lock: transaction.LOCK.UPDATE
-      });
-      if (!product || item.quantity > product.stock) {
-        throw ApiError.conflict(`Недостаточно товара на складе: ${item.title}`, { productId: item.productId });
+      const product = await Product.findByPk(item.productId, { transaction });
+      const held = reserved.find(r => r.id === item.id);
+      if (!product || !held || held.quantity !== item.quantity) {
+        throw ApiError.conflict(`Корзина изменилась, проверьте позицию «${item.title}»`, { productId: item.productId });
       }
     }
 
@@ -97,9 +96,6 @@ const checkout = ({ userId, customer, items }) =>
       { transaction }
     );
 
-    await Promise.all(items.map(i =>
-      Product.decrement('stock', { by: i.quantity, where: { id: i.productId }, transaction })
-    ));
     await CartItem.destroy({ where: { userId }, transaction });
 
     await order.reload({ include: itemsInclude, transaction });

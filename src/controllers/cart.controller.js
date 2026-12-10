@@ -1,5 +1,6 @@
 const cart = require('../models/cart.model');
 const products = require('../models/products.model');
+const { announceStock } = require('../realtime/stockUpdates');
 const ApiError = require('../utils/ApiError');
 const { parseId, requireFields, requirePositiveInt, requireString } = require('../utils/validators');
 
@@ -52,6 +53,7 @@ const addItem = async (req, res) => {
   });
   const saved = await cart.findSame(req.user.id, product.id, size, color);
   res.status(201).json({ data: await payload(req.user.id, saved.id) });
+  announceStock([product.id]);
 };
 
 const updateItem = async (req, res) => {
@@ -70,12 +72,6 @@ const updateItem = async (req, res) => {
   const changes = {};
   if (quantity !== undefined) {
     requirePositiveInt(quantity, 'quantity');
-    if (item.product && quantity > item.quantity) {
-      const others = await cart.quantityInCart(req.user.id, item.productId, { excludeId: id });
-      if (others + quantity > item.product.stock) {
-        throw cart.stockError(others + item.quantity, item.product.stock);
-      }
-    }
     changes.quantity = quantity;
   }
   const nextSize = size === undefined ? item.size : size;
@@ -93,6 +89,7 @@ const updateItem = async (req, res) => {
 
   await cart.updateItem(req.user.id, id, changes);
   res.json({ data: await payload(req.user.id, id) });
+  announceStock([item.productId]);
 };
 
 const removeItem = async (req, res) => {
@@ -100,11 +97,13 @@ const removeItem = async (req, res) => {
   const deleted = await cart.removeItem(req.user.id, id);
   if (!deleted) throw ApiError.notFound(`Позиция корзины с id=${id} не найдена`);
   res.json({ data: await payload(req.user.id) });
+  announceStock([deleted.productId]);
 };
 
 const clear = async (req, res) => {
-  await cart.clear(req.user.id);
+  const removed = await cart.clear(req.user.id);
   res.status(204).end();
+  announceStock(removed.map(i => i.productId));
 };
 
 module.exports = { view, addItem, updateItem, removeItem, clear };

@@ -1,5 +1,6 @@
 'use strict';
 const { Model } = require('sequelize');
+const { normalizeStock } = require('../../utils/stock');
 
 module.exports = (sequelize, DataTypes) => {
   class Product extends Model {
@@ -27,10 +28,16 @@ module.exports = (sequelize, DataTypes) => {
       }
     },
     stock: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 },
+    colorStock: { type: DataTypes.JSON, allowNull: false, defaultValue: {} },
     discountPercent: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 0 }
   }, {
     sequelize,
-    modelName: 'Product'
+    modelName: 'Product',
+    hooks: {
+      beforeCreate: product => {
+        product.set(normalizeStock(product.get({ plain: true })));
+      }
+    }
   });
   return Product;
 };

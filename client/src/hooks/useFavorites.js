@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addFavorite, fetchFavorites, getErrorMessage, getStatus, isCanceled, removeFavorite } from '../api';
+import { withStock } from '../data/colors';
 import { useSocketEvent } from '../realtime/context';
 
 export default function useFavorites(notify) {
@@ -30,8 +31,8 @@ export default function useFavorites(notify) {
   }, [reloadKey]);
 
   useSocketEvent('products:stock', stocks => {
-    const byId = new Map(stocks.map(s => [s.id, s.stock]));
-    setItems(prev => prev.map(p => (byId.has(p.id) ? { ...p, stock: byId.get(p.id) } : p)));
+    const update = withStock(stocks);
+    setItems(prev => prev.map(update));
   });
 
   const reload = useCallback(() => {

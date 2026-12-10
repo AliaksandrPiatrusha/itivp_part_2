@@ -1,4 +1,5 @@
 const ApiError = require('./ApiError');
+const { normalizeStock } = require('./stock');
 
 const parseId = value => {
   const id = Number(value);
@@ -92,6 +93,25 @@ const validateColorImages = (value, colors) => {
   return result;
 };
 
+const validateColorStock = (value, colors) => {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw ApiError.badRequest('Поле colorStock должно быть объектом «цвет → остаток»');
+  }
+  const result = {};
+  for (const [key, count] of Object.entries(value)) {
+    const color = key.trim().toLowerCase();
+    if (!colors.includes(color)) {
+      throw ApiError.badRequest(`В colorStock указан цвет «${key}», которого нет в поле colors`);
+    }
+    if (!Number.isInteger(count) || count < 0) {
+      throw ApiError.badRequest(`Остаток цвета «${color}» должен быть целым неотрицательным числом`);
+    }
+    result[color] = count;
+  }
+  return result;
+};
+
 const validateProduct = body => {
   requireFields(body, ['title', 'category', 'sizes', 'price']);
   const { sizes, colors = [], price, stock, discountPercent } = body;
@@ -130,7 +150,11 @@ const validateProduct = body => {
     imageUrl: optionalImageUrl(body.imageUrl),
     colorImages: validateColorImages(body.colorImages, normalizedColors),
     price: Math.round(price * 100) / 100,
-    stock: stock ?? 0,
+    ...normalizeStock({
+      colors: normalizedColors,
+      colorStock: validateColorStock(body.colorStock, normalizedColors),
+      stock: stock ?? 0
+    }),
     discountPercent: discountPercent ?? 0
   };
 };

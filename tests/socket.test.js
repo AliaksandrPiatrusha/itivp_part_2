@@ -209,7 +209,7 @@ describe('Socket.IO: уведомления от REST API', () => {
     const res = await api().post('/api/orders').set(bearer(ctx.userToken)).send({ customer: { name: 'Иван', address: 'г. Минск' } });
     expect((await forAdmin).id).toBe(res.body.data.id);
     expect((await forOwner).id).toBe(res.body.data.id);
-    expect(await stock).toEqual([{ id: product.id, stock: 3 }]);
+    expect(await stock).toEqual([{ id: product.id, stock: 3, colorStock: {} }]);
     await notForOther;
     product.orderId = res.body.data.id;
   });
@@ -232,10 +232,22 @@ describe('Socket.IO: уведомления от REST API', () => {
     expect(await deleted).toEqual({ id: product.orderId });
   });
 
+  test('корзина сразу бронирует остаток цвета и рассылает его всем', async () => {
+    const coloured = await createProduct({ title: 'Худи цветное', colors: ['чёрный', 'серый'], stock: 6 });
+    const added = waitFor(other, 'products:stock', list => list[0].id === coloured.id);
+    const res = await api().post('/api/cart/items').set(bearer(ctx.userToken))
+      .send({ productId: coloured.id, size: 'M', color: 'серый', quantity: 2 });
+    expect(await added).toEqual([{ id: coloured.id, stock: 4, colorStock: { 'чёрный': 3, 'серый': 1 } }]);
+
+    const removed = waitFor(admin, 'products:stock', list => list[0].id === coloured.id && list[0].stock === 6);
+    await api().delete(`/api/cart/items/${res.body.data.item.id}`).set(bearer(ctx.userToken));
+    expect((await removed)[0].colorStock).toEqual({ 'чёрный': 3, 'серый': 3 });
+  });
+
   test('изменение товара рассылает новые остатки всем', async () => {
     const stock = waitFor(user, 'products:stock', list => list[0].stock === 9);
     await api().put(`/api/products/${product.id}`).set(bearer(ctx.adminToken))
       .send({ title: product.title, category: product.category, sizes: product.sizes, price: 30, stock: 9 });
-    expect(await stock).toEqual([{ id: product.id, stock: 9 }]);
+    expect(await stock).toEqual([{ id: product.id, stock: 9, colorStock: {} }]);
   });
 });

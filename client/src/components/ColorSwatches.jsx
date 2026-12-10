@@ -1,6 +1,6 @@
 import { colorHex } from '../data/colors';
 
-export default function ColorSwatches({ colors, value, onChange, size = 'md', label = 'Цвет' }) {
+export default function ColorSwatches({ colors, value, onChange, size = 'md', label = 'Цвет', soldOut = [] }) {
   if (!colors?.length) return null;
   return (
     <div className={`swatches swatches-${size}`} role="radiogroup" aria-label={label}>
@@ -10,9 +10,9 @@ export default function ColorSwatches({ colors, value, onChange, size = 'md', la
           type="button"
           role="radio"
           aria-checked={value === color}
-          aria-label={color}
-          title={color}
-          className={`swatch ${value === color ? 'active' : ''}`}
+          aria-label={soldOut.includes(color) ? `${color}, нет в наличии` : color}
+          title={soldOut.includes(color) ? `${color} — нет в наличии` : color}
+          className={`swatch ${value === color ? 'active' : ''} ${soldOut.includes(color) ? 'sold-out' : ''}`}
           style={{ '--swatch': colorHex(color) }}
           onClick={e => {
             e.preventDefault();

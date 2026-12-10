@@ -200,6 +200,16 @@ a.btn-primary { color: var(--accent-text); }
   flex: none;
 }
 .swatch.active { box-shadow: 0 0 0 2px var(--accent); }
+.swatch.sold-out {
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), var(--danger) calc(50% - 1px), var(--danger) calc(50% + 1px), transparent calc(50% + 1px)),
+    var(--swatch);
+  opacity: 0.55;
+}
+.swatch.sold-out.active { opacity: 1; }
+.stock-split { display: block; font-size: 0.78rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
+.color-stock-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.color-stock-grid .field span { display: inline-flex; align-items: center; gap: 6px; }
 .swatch-static { cursor: default; display: inline-block; }
 .swatches-sm .swatch { --size: 16px; border-width: 2px; }
 .swatches-lg .swatch { --size: 36px; border-width: 3px; }

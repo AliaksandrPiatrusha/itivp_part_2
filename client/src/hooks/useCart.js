@@ -9,6 +9,7 @@ import {
   isCanceled,
   updateCartItem
 } from '../api';
+import { stockOf, withStock } from '../data/colors';
 import { useSocketEvent } from '../realtime/context';
 
 export default function useCart(notify) {
@@ -41,8 +42,8 @@ export default function useCart(notify) {
   }, [reloadKey]);
 
   useSocketEvent('products:stock', stocks => {
-    const byId = new Map(stocks.map(s => [s.id, s.stock]));
-    setItems(prev => prev.map(i => (byId.has(i.productId) ? { ...i, stock: byId.get(i.productId) } : i)));
+    const update = withStock(stocks);
+    setItems(prev => prev.map(update));
   });
 
   const reload = useCallback(() => {
@@ -86,7 +87,8 @@ export default function useCart(notify) {
         imageUrl: product.imageUrl,
         colorImages: product.colorImages,
         sizes: product.sizes,
-        stock: product.stock,
+        stock: Math.max(0, stockOf(product, color) - quantity),
+        colorStock: product.colorStock,
         size,
         price: Number(product.price),
         quantity,
@@ -161,7 +163,11 @@ export default function useCart(notify) {
 
   const inCart = useMemo(() => {
     const byProduct = {};
-    for (const i of items) byProduct[i.productId] = (byProduct[i.productId] || 0) + i.quantity;
+    for (const i of items) {
+      byProduct[i.productId] = (byProduct[i.productId] || 0) + i.quantity;
+      const key = `${i.productId}|${i.color || ''}`;
+      byProduct[key] = (byProduct[key] || 0) + i.quantity;
+    }
     return byProduct;
   }, [items]);
 

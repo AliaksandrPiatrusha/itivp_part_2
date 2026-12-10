@@ -7,7 +7,7 @@ import ProductImage from '../components/ProductImage';
 import Reviews from '../components/Reviews';
 import Stars from '../components/Stars';
 import { useShop } from '../context/shopContext';
-import { photoOf } from '../data/colors';
+import { photoOf, stockOf, withStock } from '../data/colors';
 import { MAX_QUANTITY, categoryLabel, defaultSize, formatPrice, formatRating, pluralReviews } from '../data/catalog';
 import { useSocketEvent } from '../realtime/context';
 
@@ -24,7 +24,9 @@ function ProductView({ product, notify, initialColor }) {
 
   const isFavorite = Boolean(shop?.favorites.ids.has(product.id));
   const inCart = shop?.cart.inCart[product.id] || 0;
-  const available = Math.max(0, product.stock - inCart);
+  const inCartColor = shop?.cart.inCart[`${product.id}|${color}`] || 0;
+  const available = stockOf(product, color);
+  const soldOut = product.colors.filter(c => stockOf(product, c) < 1);
   const maxQuantity = Math.min(MAX_QUANTITY, available);
   const href = `/products/${product.id}`;
 
@@ -65,10 +67,16 @@ function ProductView({ product, notify, initialColor }) {
     navigate({ search: `?color=${encodeURIComponent(value)}` }, { replace: true });
   };
 
+  const inColor = product.colors.length > 0 && color ? ` в цвете «${color}»` : '';
   let stockText;
   if (product.stock < 1) stockText = <span className="stock stock-out">Нет в наличии</span>;
-  else if (product.stock <= 5) stockText = <span className="stock stock-low">Осталось {product.stock} шт.</span>;
-  else stockText = <span className="stock stock-in">В наличии {product.stock} шт.</span>;
+  else if (available < 1) stockText = <span className="stock stock-out">Нет{inColor}</span>;
+  else if (available <= 5) stockText = <span className="stock stock-low">Осталось {available} шт.{inColor}</span>;
+  else stockText = <span className="stock stock-in">В наличии {available} шт.{inColor}</span>;
+
+  let addLabel = 'Добавить в корзину';
+  if (product.stock < 1) addLabel = 'Нет в наличии';
+  else if (available < 1) addLabel = shop && inCartColor > 0 ? 'Всё уже в корзине' : 'Нет в этом цвете';
 
   return (
     <div className="product-page">
@@ -119,7 +127,7 @@ function ProductView({ product, notify, initialColor }) {
           {product.colors.length > 0 && (
             <div className="option-block">
               <span className="option-label">Цвет: <strong>{color || 'не выбран'}</strong></span>
-              <ColorSwatches colors={product.colors} value={color} onChange={pickColor} size="lg" />
+              <ColorSwatches colors={product.colors} value={color} onChange={pickColor} size="lg" soldOut={soldOut} />
             </div>
           )}
 
@@ -164,16 +172,16 @@ function ProductView({ product, notify, initialColor }) {
         <aside className="buy-box card">
           <strong className="buy-price">{formatPrice(product.price)}</strong>
           {stockText}
-          {product.stock > 0 && (
+          {available > 0 && (
             <div className="qty qty-lg" aria-label="Количество">
               <button type="button" className="btn btn-icon" onClick={() => setQuantity(Math.max(1, quantity - 1))} disabled={quantity <= 1} aria-label="Меньше">−</button>
               <span>{quantity}</span>
               <button type="button" className="btn btn-icon" onClick={() => setQuantity(quantity + 1)} disabled={quantity >= maxQuantity} aria-label="Больше">+</button>
             </div>
           )}
-          <button type="button" className="btn btn-primary btn-lg" onClick={handleAdd} disabled={product.stock < 1 || (shop && available < 1)}>
+          <button type="button" className="btn btn-primary btn-lg" onClick={handleAdd} disabled={available < 1}>
             <Icon name="cart" size={20} />
-            {product.stock < 1 ? 'Нет в наличии' : shop && available < 1 ? 'Всё уже в корзине' : 'Добавить в корзину'}
+            {addLabel}
           </button>
           <button type="button" className={`btn btn-lg btn-fav ${isFavorite ? 'active' : ''}`} onClick={handleFavorite} aria-pressed={isFavorite}>
             <Icon name="heart" size={20} filled={isFavorite} />
@@ -215,8 +223,9 @@ export default function ProductPage({ notify }) {
   }, [id, reloadKey]);
 
   useSocketEvent('products:stock', stocks => {
-    const found = stocks.find(s => s.id === state.product?.id);
-    if (found) setState(prev => ({ ...prev, product: { ...prev.product, stock: found.stock } }));
+    if (!stocks.some(s => s.id === state.product?.id)) return;
+    const update = withStock(stocks);
+    setState(prev => ({ ...prev, product: update(prev.product) }));
   });
 
   const title = state.product?.title;

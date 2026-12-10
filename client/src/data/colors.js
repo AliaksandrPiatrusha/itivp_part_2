@@ -71,4 +71,21 @@ export const shadesOf = name => {
 
 export const photoOf = (product, color) => (color && product?.colorImages?.[color]) || product?.imageUrl || '';
 
+export const stockOf = (product, color) => (product?.colors?.length
+  ? Number(product.colorStock?.[color]) || 0
+  : product?.stock ?? 0);
+
+export const withStock = stocks => {
+  const byId = new Map(stocks.map(s => [s.id, s]));
+  return item => {
+    const id = item.productId ?? item.id;
+    if (!byId.has(id)) return item;
+    const { stock, colorStock } = byId.get(id);
+    const next = { ...item, colorStock: colorStock ?? item.colorStock };
+    return item.productId === undefined
+      ? { ...next, stock }
+      : { ...next, stock: stockOf({ colors: item.colors, colorStock: next.colorStock, stock }, item.color) };
+  };
+};
+
 export const IMAGE_URL_RE = /^(\/[\w\-./]+|https?:\/\/\S+)$/i;

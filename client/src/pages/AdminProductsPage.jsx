@@ -21,6 +21,7 @@ const EMPTY_FORM = {
   colorImages: {},
   price: '',
   stock: '0',
+  colorStock: {},
   discountPercent: '0'
 };
 
@@ -34,6 +35,7 @@ const toForm = product => ({
   colorImages: { ...product.colorImages },
   price: String(product.price),
   stock: String(product.stock),
+  colorStock: Object.fromEntries(product.colors.map(c => [c, String(product.colorStock?.[c] ?? 0)])),
   discountPercent: String(product.discountPercent ?? 0)
 });
 
@@ -46,7 +48,6 @@ const parseForm = form => {
   const description = form.description.trim();
   const imageUrl = form.imageUrl.trim();
   const price = Number(form.price);
-  const stock = Number(form.stock);
   const discountPercent = Number(form.discountPercent);
 
   if (!title) return { error: 'Укажите название товара' };
@@ -64,11 +65,18 @@ const parseForm = form => {
     if (url) colorImages[color] = url;
   }
   if (!Number.isFinite(price) || price <= 0) return { error: 'Цена должна быть положительным числом' };
+  const colorStock = {};
+  for (const color of colors) {
+    const count = Number(form.colorStock[color] ?? 0);
+    if (!Number.isInteger(count) || count < 0) return { error: `Остаток цвета «${color}» должен быть целым неотрицательным числом` };
+    colorStock[color] = count;
+  }
+  const stock = colors.length > 0 ? Object.values(colorStock).reduce((sum, n) => sum + n, 0) : Number(form.stock);
   if (!Number.isInteger(stock) || stock < 0) return { error: 'Остаток должен быть целым неотрицательным числом' };
   if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
     return { error: 'Скидка должна быть целым числом от 0 до 100' };
   }
-  return { data: { title, category: form.category, sizes, colors, description, imageUrl, colorImages, price, stock, discountPercent } };
+  return { data: { title, category: form.category, sizes, colors, description, imageUrl, colorImages, price, stock, colorStock, discountPercent } };
 };
 
 export default function AdminProductsPage({ notify }) {
@@ -128,6 +136,8 @@ export default function AdminProductsPage({ notify }) {
 
   const handleChange = e => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
   const setImageUrl = value => setForm(prev => ({ ...prev, imageUrl: value }));
+  const setColorStock = (color, value) =>
+    setForm(prev => ({ ...prev, colorStock: { ...prev.colorStock, [color]: value } }));
   const setColorImage = (color, value) =>
     setForm(prev => ({ ...prev, colorImages: { ...prev.colorImages, [color]: value } }));
 
@@ -253,7 +263,12 @@ export default function AdminProductsPage({ notify }) {
                       </span>
                     </td>
                     <td>{product.reviewsCount ? `★ ${formatRating(product.rating)} (${product.reviewsCount})` : <span className="muted">—</span>}</td>
-                    <td className={`num ${product.stock < 1 ? 'text-danger' : ''}`}>{product.stock}</td>
+                    <td className={`num ${product.stock < 1 ? 'text-danger' : ''}`}>
+                      {product.stock}
+                      {product.colors.length > 1 && product.colors.map(c => (
+                        <span key={c} className="stock-split">{c} {product.colorStock?.[c] ?? 0}</span>
+                      ))}
+                    </td>
                     <td className="num">{formatPrice(product.price)}</td>
                     <td>
                       <div className="item-actions">
@@ -359,13 +374,35 @@ export default function AdminProductsPage({ notify }) {
             <label className="field">Цена, BYN
               <input name="price" type="number" min="0.01" step="0.01" value={form.price} onChange={handleChange} required />
             </label>
-            <label className="field">Остаток
-              <input name="stock" type="number" min="0" step="1" value={form.stock} onChange={handleChange} />
-            </label>
+            {previewColors.length === 0 && (
+              <label className="field">Остаток
+                <input name="stock" type="number" min="0" step="1" value={form.stock} onChange={handleChange} />
+              </label>
+            )}
             <label className="field">Скидка, %
               <input name="discountPercent" type="number" min="0" max="100" step="1" value={form.discountPercent} onChange={handleChange} />
             </label>
           </div>
+          {previewColors.length > 0 && (
+            <fieldset className="photo-fieldset">
+              <legend>Остаток по цветам · всего {previewColors.reduce((sum, c) => sum + (Number(form.colorStock[c]) || 0), 0)} шт.</legend>
+              <div className="color-stock-grid">
+                {previewColors.map(color => (
+                  <label key={color} className="field">
+                    <span><span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(color) }} />{color}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={form.colorStock[color] ?? '0'}
+                      onChange={e => setColorStock(color, e.target.value)}
+                      aria-label={`Остаток цвета «${color}»`}
+                    />
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
           {formError && <p className="error" role="alert">{formError}</p>}
           <button type="submit" className="btn btn-primary" disabled={saving}>
             {saving && <span className="spinner spinner-sm spinner-inverse" aria-hidden="true" />}

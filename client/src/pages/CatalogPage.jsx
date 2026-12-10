@@ -4,7 +4,7 @@ import { fetchProducts, getErrorMessage, isCanceled } from '../api';
 import Icon from '../components/Icon';
 import ProductCard from '../components/ProductCard';
 import { CATEGORIES, SIZES, SORT_OPTIONS, categoryLabel, pluralProducts } from '../data/catalog';
-import { PALETTE, colorHex } from '../data/colors';
+import { PALETTE, colorHex, withStock } from '../data/colors';
 import useDebounce from '../hooks/useDebounce';
 import { useSocketEvent } from '../realtime/context';
 
@@ -130,11 +130,8 @@ export default function CatalogPage() {
   }, [filters.category]);
 
   useSocketEvent('products:stock', stocks => {
-    const byId = new Map(stocks.map(s => [s.id, s.stock]));
-    setResult(prev => ({
-      ...prev,
-      products: prev.products.map(p => (byId.has(p.id) ? { ...p, stock: byId.get(p.id) } : p))
-    }));
+    const update = withStock(stocks);
+    setResult(prev => ({ ...prev, products: prev.products.map(update) }));
   });
 
   const isLoading = result.key !== requestKey;

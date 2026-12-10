@@ -57,3 +57,49 @@ describe('Корзина: выбор цвета', () => {
     expect(fetched.body.data.items[0].category).toBe(product.category);
   });
 });
+
+describe('Корзина: остаток по цветам', () => {
+  let jacket;
+  const addJacket = (body, token = tokens.userToken) => api().post('/api/cart/items').set(bearer(token))
+    .send({ productId: jacket.id, size: 'M', quantity: 1, ...body });
+
+  beforeAll(async () => {
+    jacket = await createProduct({ title: 'Куртка', colors: ['синий', 'жёлтый'], colorStock: { 'синий': 3, 'жёлтый': 1 } });
+  });
+
+  test('у каждого цвета свой остаток', async () => {
+    const res = await api().get(`/api/products/${jacket.id}`);
+    expect(res.body.data).toMatchObject({ stock: 4, colorStock: { 'синий': 3, 'жёлтый': 1 } });
+    const tooMany = await addJacket({ color: 'жёлтый', quantity: 2 });
+    expect(tooMany.status).toBe(409);
+    expect(tooMany.body.error.message).toBe('Доступно только 1 шт. цвета «жёлтый»');
+    expect((await addJacket({ color: 'синий', quantity: 3 })).status).toBe(201);
+  });
+
+  test('цвет, разобранный в корзины, другому покупателю недоступен', async () => {
+    const res = await addJacket({ color: 'синий' }, tokens.otherToken);
+    expect(res.status).toBe(409);
+    expect(res.body.error.message).toBe('Товара цвета «синий» нет на складе');
+    expect((await addJacket({ color: 'жёлтый' }, tokens.otherToken)).status).toBe(201);
+  });
+
+  test('увеличение количества и смена цвета проверяют остаток нового цвета', async () => {
+    const cart = await api().get('/api/cart').set(bearer(tokens.userToken));
+    const blue = cart.body.data.items.find(i => i.productId === jacket.id);
+    expect(blue).toMatchObject({ color: 'синий', quantity: 3, stock: 0 });
+
+    const more = await api().put(`/api/cart/items/${blue.id}`).set(bearer(tokens.userToken)).send({ quantity: 4 });
+    expect(more.status).toBe(409);
+    const toYellow = await api().put(`/api/cart/items/${blue.id}`).set(bearer(tokens.userToken)).send({ color: 'жёлтый' });
+    expect(toYellow.status).toBe(409);
+
+    const less = await api().put(`/api/cart/items/${blue.id}`).set(bearer(tokens.userToken)).send({ quantity: 1 });
+    expect(less.body.data.item).toMatchObject({ quantity: 1, stock: 2 });
+
+    await api().delete('/api/cart').set(bearer(tokens.otherToken));
+    const moved = await api().put(`/api/cart/items/${blue.id}`).set(bearer(tokens.userToken)).send({ color: 'жёлтый' });
+    expect(moved.status).toBe(200);
+    const after = await api().get(`/api/products/${jacket.id}`);
+    expect(after.body.data.colorStock).toEqual({ 'синий': 3, 'жёлтый': 0 });
+  });
+});

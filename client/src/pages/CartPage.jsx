@@ -17,7 +17,7 @@ const SORTS = {
 };
 
 export default function CartPage({ notify }) {
-  const { items, inCart, status, loadError, reload, pending, isSyncing, updateItem, removeItem, clear } =
+  const { items, status, loadError, reload, pending, isSyncing, updateItem, removeItem, clear } =
     useShop().cart;
 
   const [category, setCategory] = useState('all');
@@ -73,7 +73,7 @@ export default function CartPage({ notify }) {
 
   const maxQuantityFor = item => {
     if (!Number.isInteger(item.stock)) return quantityLimit(null);
-    return quantityLimit(item.stock - (inCart[item.productId] - item.quantity));
+    return quantityLimit(item.stock + item.quantity);
   };
 
   const isFiltered = category !== 'all' || search.trim() !== '';

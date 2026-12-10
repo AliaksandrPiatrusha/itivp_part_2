@@ -1,7 +1,7 @@
 const orders = require('../models/orders.model');
 const cart = require('../models/cart.model');
-const products = require('../models/products.model');
 const notifier = require('../realtime/notifier');
+const { announceStock } = require('../realtime/stockUpdates');
 const ApiError = require('../utils/ApiError');
 const { parseId, requireFields, validateCustomer, validateOrderItems } = require('../utils/validators');
 
@@ -34,9 +34,8 @@ const checkout = async (req, res) => {
   res.status(201).location(`/api/orders/${order.id}`).json({ data: order });
 
   notifier.toUserAndAdmins(order.userId, 'order:created', order);
-  products.findStocks(order.items.map(i => i.productId))
-    .then(stocks => notifier.toAll('products:stock', stocks))
-    .catch(err => console.error('Не удалось разослать остатки:', err.message));
+  announceStock(order.items.map(i => i.productId));
+
 };
 
 const replace = async (req, res) => {
