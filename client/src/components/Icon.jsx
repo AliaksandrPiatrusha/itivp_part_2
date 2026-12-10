@@ -10,7 +10,8 @@ const PATHS = {
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20',
   star: 'M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z',
   filter: 'M4 6h16M7 12h10M10 18h4',
-  trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13'
+  trash: 'M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13',
+  chart: 'M4 20h16M6 16l4-5 3 3 5-7M15 7h3v3'
 };
 
 export default function Icon({ name, size = 22, filled = false, className = '' }) {

@@ -3,6 +3,7 @@ import Layout from './components/Layout';
 import RequireAuth from './components/RequireAuth';
 import useNotifications from './hooks/useNotifications';
 import AdminProductsPage from './pages/AdminProductsPage';
+import AdminStatsPage from './pages/AdminStatsPage';
 import CartPage from './pages/CartPage';
 import CatalogPage from './pages/CatalogPage';
 import FavoritesPage from './pages/FavoritesPage';
@@ -30,6 +31,7 @@ export default function App() {
 
         <Route element={<RequireAuth role="admin" />}>
           <Route path="admin/products" element={<AdminProductsPage notify={notify} />} />
+          <Route path="admin/stats" element={<AdminStatsPage notify={notify} />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

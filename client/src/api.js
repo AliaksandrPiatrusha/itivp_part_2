@@ -81,6 +81,7 @@ export const updateProduct = (id, product) => api.put(`/products/${id}`, product
 export const deleteProduct = id => api.delete(`/products/${id}`);
 
 export const fetchColors = signal => api.get('/colors', { signal }).then(unwrap);
+export const fetchStats = (days, signal) => api.get('/stats', { params: { days }, signal }).then(unwrap);
 export const createColor = color => api.post('/colors', color).then(unwrap);
 export const updateColor = (id, color) => api.put(`/colors/${id}`, color).then(unwrap);
 export const deleteColor = id => api.delete(`/colors/${id}`);

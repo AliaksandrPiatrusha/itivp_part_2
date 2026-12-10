@@ -24,7 +24,7 @@ app.use('/api', routes);
 app.get('/', (req, res) => {
   res.json({
     name: 'Clothing Store API',
-    endpoints: ['/api/auth', '/api/profile', '/api/users', '/api/products', '/api/cart', '/api/orders', '/api/favorites', '/api/uploads', '/api/colors'],
+    endpoints: ['/api/auth', '/api/profile', '/api/users', '/api/products', '/api/cart', '/api/orders', '/api/favorites', '/api/uploads', '/api/colors', '/api/stats'],
     mongoEndpoints: ['/api/mongo/products', '/api/mongo/cart', '/api/mongo/orders']
   });
 });
