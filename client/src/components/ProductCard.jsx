@@ -51,7 +51,7 @@ function ProductCard({ product, preferColor }) {
     );
   } else {
     action = (
-      <button type="button" className="btn btn-primary btn-block-sm" onClick={handleCart}>
+      <button type="button" className="btn btn-outline btn-block-sm" onClick={handleCart}>
         <Icon name="cart" size={18} />
         {inCart > 0 ? `В корзину · уже ${inCart}` : 'В корзину'}
       </button>
@@ -75,10 +75,9 @@ function ProductCard({ product, preferColor }) {
         <Icon name="heart" size={20} filled={isFavorite} />
       </button>
       <div className="product-card-body">
+        <span className="product-card-category">{categoryLabel(product.category)}</span>
+        <Link to={href} className="product-card-title">{product.title}</Link>
         <strong className="product-card-price">{formatPrice(product.price)}</strong>
-        <Link to={href} className="product-card-title">
-          <span className="muted">{categoryLabel(product.category)} / </span>{product.title}
-        </Link>
         <span className="product-card-rating">
           <Icon name="star" size={15} filled className="star-icon" />
           {product.reviewsCount > 0

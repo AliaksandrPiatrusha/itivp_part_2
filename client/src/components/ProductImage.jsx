@@ -244,8 +244,8 @@ export default function ProductImage({ category, title = '', color, className = 
     <svg className={`product-image ${className}`} viewBox="0 0 300 400" role="img" aria-label={`${title}${color ? `, цвет ${color}` : ''}`}>
       <defs>
         <linearGradient id={`${uid}-bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f7f7fa" />
-          <stop offset="1" stopColor="#ebecf1" />
+          <stop offset="0" stopColor="#fbf9f5" />
+          <stop offset="1" stopColor="#efe9df" />
         </linearGradient>
         <linearGradient id={sheen} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#ffffff" stopOpacity="0.22" />
