@@ -1,4 +1,5 @@
 const products = require('../models/products.model');
+const notifier = require('../realtime/notifier');
 const { announceStock } = require('../realtime/stockUpdates');
 const ApiError = require('../utils/ApiError');
 const { parseId, validateProduct } = require('../utils/validators');
@@ -86,10 +87,18 @@ const create = async (req, res) => {
 
 const replace = async (req, res) => {
   const id = parseId(req.params.id);
-  const updated = await products.replace(id, validateProduct(req.body));
-  if (!updated) throw ApiError.notFound(`Товар с id=${id} не найден`);
+  const result = await products.replace(id, validateProduct(req.body));
+  if (!result) throw ApiError.notFound(`Товар с id=${id} не найден`);
+  const { product: updated, dropped } = result;
   res.json({ data: updated });
   announceStock([updated.id]);
+  for (const userId of new Set(dropped.map(d => d.userId))) {
+    const variants = dropped.filter(d => d.userId === userId).map(d => [d.color, d.size].filter(Boolean).join(', '));
+    notifier.toUser(userId, 'cart:changed', {
+      productId: updated.id,
+      message: `«${updated.title}» (${variants.join('; ')}) больше нет в продаже — позиция удалена из корзины`
+    });
+  }
 };
 
 const remove = async (req, res) => {

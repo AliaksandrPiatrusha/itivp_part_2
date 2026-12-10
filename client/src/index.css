@@ -213,6 +213,20 @@ a.btn-primary { color: var(--accent-text); }
 .stock-matrix { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .stock-matrix th, .stock-matrix td { padding: 3px 4px; text-align: center; }
 .stock-matrix th:first-child { text-align: left; white-space: nowrap; font-weight: 500; }
+.remove-color {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border, #d9d4c8);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--danger);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  flex: none;
+}
+.remove-color:hover, .remove-color:focus-visible { background: var(--danger); color: #fff; border-color: var(--danger); }
 .stock-matrix input { width: 100%; min-width: 46px; padding: 4px 6px; text-align: right; }
 .stock-split { display: block; font-size: 0.78rem; font-weight: 400; color: var(--muted); white-space: nowrap; }
 .swatch-static { cursor: default; display: inline-block; }

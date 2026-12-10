@@ -143,9 +143,36 @@ export default function AdminProductsPage({ notify }) {
   const setColorImage = (color, value) =>
     setForm(prev => ({ ...prev, colorImages: { ...prev.colorImages, [color]: value } }));
 
+  const removeColor = color => {
+    const list = splitList(form.colors.toLowerCase());
+    const rest = list.filter(c => c !== color);
+    const left = splitList(form.sizes).reduce((sum, s) => sum + (Number(form.variantStock[color]?.[s]) || 0), 0);
+    const mainLost = color === list[0] && form.imageUrl && !form.colorImages[rest[0]];
+    const warnings = [
+      left > 0 ? `остаток ${left} шт. будет удалён` : '',
+      form.colorImages[color] ? 'фото этого цвета будет удалено' : '',
+      mainLost ? `основное фото снято в этом цвете — замените его фото цвета «${rest[0]}»` : '',
+      editingId ? 'позиции этого цвета после сохранения исчезнут из корзин покупателей' : ''
+    ].filter(Boolean);
+    const question = `Удалить цвет «${color}»?${warnings.length ? `\n\n— ${warnings.join(';\n— ')}.` : ''}`;
+    if (!window.confirm(question)) return;
+    setForm(prev => {
+      const variantStock = { ...prev.variantStock };
+      const colorImages = { ...prev.colorImages };
+      delete variantStock[color];
+      delete colorImages[color];
+      let { imageUrl } = prev;
+      if (color === list[0] && rest[0] && colorImages[rest[0]]) {
+        imageUrl = colorImages[rest[0]];
+        delete colorImages[rest[0]];
+      }
+      return { ...prev, colors: rest.join(', '), variantStock, colorImages, imageUrl };
+    });
+  };
+
   const addColor = color => {
-    const list = splitList(form.colors);
-    if (list.includes(color)) setForm(prev => ({ ...prev, colors: list.filter(c => c !== color).join(', ') }));
+    const list = splitList(form.colors.toLowerCase());
+    if (list.includes(color)) removeColor(color);
     else setForm(prev => ({ ...prev, colors: [...list, color].join(', ') }));
   };
 
@@ -397,9 +424,19 @@ export default function AdminProductsPage({ notify }) {
                   {stockRows.map(color => (
                     <tr key={color || 'all'}>
                       <th scope="row">
-                        {color
-                          ? <span className="item-color"><span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(color) }} />{color}</span>
-                          : 'Остаток'}
+                        {color ? (
+                          <span className="item-color">
+                            <button
+                              type="button"
+                              className="remove-color"
+                              onClick={() => removeColor(color)}
+                              aria-label={`Удалить цвет «${color}»`}
+                              title={`Удалить цвет «${color}»`}
+                            >×</button>
+                            <span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(color) }} />
+                            {color}
+                          </span>
+                        ) : 'Остаток'}
                       </th>
                       {previewSizes.map(size => (
                         <td key={size}>

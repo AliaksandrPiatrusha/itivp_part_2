@@ -243,7 +243,7 @@ npm run dev
 | GET | `/api/products` | Каталог, фильтры `?category=&size=&color=&minPrice=&maxPrice=&search=` (`search` — подстрока названия, описания или цвета без учёта регистра), сортировка `?sort=`, пагинация `?limit=&offset=` | — | 200 | 400 |
 | GET | `/api/products/:id` | Товар по ID | — | 200 | 400, 404 |
 | POST | `/api/products` | Добавить товар | admin | 201 | 400, 401, 403 |
-| PUT | `/api/products/:id` | Полная замена товара | admin | 200 | 400, 401, 403, 404 |
+| PUT | `/api/products/:id` | Полная замена товара; позиции корзин с убранными цветом или размером удаляются, их владельцы получают `cart:changed` | admin | 200 | 400, 401, 403, 404 |
 | DELETE | `/api/products/:id` | Удалить товар | admin | 204 | 400, 401, 403, 404 |
 
 Ответ `GET /api/products` содержит `meta`: `{ total, limit, offset, hasMore }`, где `total` — число
@@ -598,6 +598,7 @@ Socket.IO работает на том же порту, что и REST API: `ser
 | `support:activity` | администраторам вне диалога | Покупатель написал в поддержку |
 | `support:reply` | покупателю вне диалога | Поддержка ответила |
 | `order:created` / `order:updated` / `order:deleted` | владельцу заказа и администраторам | `POST /api/orders`, смена статуса, `PUT`, `DELETE` |
+| `cart:changed` | покупателю, у которого в корзине был удалённый вариант | `PUT /api/products/:id` убрал цвет или размер; `{ productId, message }`, клиент перезагружает корзину |
 | `products:stock` | всем (`io.emit`) | `[{ id, stock, variantStock }]` после изменения корзины, заказа или правки товара |
 
 Ограничения: сообщение до 1000 символов, не больше 5 сообщений за 5 секунд с одного соединения

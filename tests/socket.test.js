@@ -245,6 +245,41 @@ describe('Socket.IO: уведомления от REST API', () => {
     await api().delete(`/api/cart/items/${res.body.data.item.id}`).set(bearer(ctx.userToken));
     expect((await removed)[0].variantStock['серый']).toEqual({ M: 3, L: 3 });
   });
+  test('удаление цвета убирает его из товара и из корзин, владелец получает cart:changed', async () => {
+    const shirt = await createProduct({ title: 'Рубашка', colors: ['белый', 'синий'], sizes: ['M', 'L'], stock: 2 });
+    await api().post('/api/cart/items').set(bearer(ctx.userToken)).send({ productId: shirt.id, size: 'M', color: 'синий', quantity: 1 });
+    await api().post('/api/cart/items').set(bearer(ctx.userToken)).send({ productId: shirt.id, size: 'L', color: 'белый', quantity: 1 });
+    await api().post('/api/cart/items').set(bearer(ctx.otherToken)).send({ productId: shirt.id, size: 'L', color: 'белый', quantity: 1 });
+
+    const changed = waitFor(user, 'cart:changed');
+    const notForOther = expectNoEvent(other, 'cart:changed');
+    const res = await api().put(`/api/products/${shirt.id}`).set(bearer(ctx.adminToken)).send({
+      title: shirt.title, category: shirt.category, sizes: ['M', 'L'], colors: ['белый'], price: 30,
+      variantStock: { 'белый': { M: 2, L: 0 } }, colorImages: {}
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ colors: ['белый'], stock: 2, variantStock: { 'белый': { M: 2, L: 0 } } });
+    expect(await changed).toEqual({ productId: shirt.id, message: '«Рубашка» (синий, M) больше нет в продаже — позиция удалена из корзины' });
+    await notForOther;
+
+    const cart = await api().get('/api/cart').set(bearer(ctx.userToken));
+    expect(cart.body.data.items.filter(i => i.productId === shirt.id).map(i => `${i.color}/${i.size}`)).toEqual(['белый/L']);
+    const order = await api().post('/api/orders').set(bearer(ctx.otherToken)).send({ customer: { name: 'Олег', address: 'г. Минск' } });
+    expect(order.status).toBe(201);
+    await api().delete('/api/cart').set(bearer(ctx.userToken));
+  });
+
+  test('удаление размера убирает позиции этого размера из корзин', async () => {
+    const pants = await createProduct({ title: 'Брюки', sizes: ['M', 'L'], stock: 3 });
+    await api().post('/api/cart/items').set(bearer(ctx.userToken)).send({ productId: pants.id, size: 'L', quantity: 2 });
+    const changed = waitFor(user, 'cart:changed');
+    await api().put(`/api/products/${pants.id}`).set(bearer(ctx.adminToken))
+      .send({ title: pants.title, category: pants.category, sizes: ['M'], price: 30, variantStock: { '': { M: 3 } } });
+    expect((await changed).message).toBe('«Брюки» (L) больше нет в продаже — позиция удалена из корзины');
+    const cart = await api().get('/api/cart').set(bearer(ctx.userToken));
+    expect(cart.body.data.items.some(i => i.productId === pants.id)).toBe(false);
+  });
+
   test('изменение товара рассылает новые остатки всем', async () => {
     const stock = waitFor(user, 'products:stock', list => list[0].stock === 9);
     await api().put(`/api/products/${product.id}`).set(bearer(ctx.adminToken))

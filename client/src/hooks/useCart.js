@@ -52,6 +52,11 @@ export default function useCart(notify) {
     setReloadKey(k => k + 1);
   }, []);
 
+  useSocketEvent('cart:changed', ({ message }) => {
+    setReloadKey(k => k + 1);
+    notify('info', message);
+  });
+
   const track = useCallback(async (id, request) => {
     setPending(prev => ({ ...prev, [id]: (prev[id] || 0) + 1 }));
     try {

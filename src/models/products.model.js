@@ -1,5 +1,5 @@
 const { Op } = require('sequelize');
-const { sequelize, Product, OrderItem } = require('../db/models');
+const { sequelize, Product, OrderItem, CartItem } = require('../db/models');
 const ApiError = require('../utils/ApiError');
 
 const escapeLike = value => value.replace(/[\\%_]/g, ch => `\\${ch}`);
@@ -85,11 +85,21 @@ const findByIds = async ids => {
 
 const create = async data => findById((await Product.create(data)).id);
 
+const isGone = (item, { colors, sizes }) =>
+  !sizes.includes(item.size) || (colors.length > 0 ? !colors.includes(item.color) : item.color !== '');
+
 const replace = async (id, data) => {
-  const product = await Product.findByPk(id);
-  if (!product) return null;
-  await product.update(data);
-  return findById(id);
+  const dropped = await sequelize.transaction(async transaction => {
+    const product = await Product.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!product) return null;
+    await product.update(data, { transaction });
+    const items = await CartItem.findAll({ where: { productId: id }, transaction });
+    const gone = items.filter(item => isGone(item, data));
+    if (gone.length > 0) await CartItem.destroy({ where: { id: gone.map(item => item.id) }, transaction });
+    return gone.map(item => ({ userId: item.userId, color: item.color, size: item.size, quantity: item.quantity }));
+  });
+  if (!dropped) return null;
+  return { product: await findById(id), dropped };
 };
 
 const remove = async id => {
