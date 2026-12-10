@@ -6,7 +6,8 @@ const product = {
   title: 'Худи оверсайз',
   category: 'hoodies',
   sizes: ['M', 'L'],
-  color: 'серый',
+  colors: ['серый', 'чёрный'],
+  description: 'Тёплое худи из футера',
   price: 79.9,
   stock: 7,
   discountPercent: 10
@@ -78,11 +79,11 @@ describe('Товары: фильтры каталога', () => {
     expect(all.body.data).toHaveLength(2);
   });
 
-  test('фильтр по максимальной цене, нечисловое значение игнорируется', async () => {
+  test('фильтр по максимальной цене, нечисловое значение — 400', async () => {
     const cheap = await api().get('/api/products').query({ maxPrice: 20 });
     expect(cheap.body.data.map(p => p.title).sort()).toEqual(['Кепка', 'Носки']);
-    const ignored = await api().get('/api/products').query({ maxPrice: 'abc' });
-    expect(ignored.body.data.length).toBeGreaterThan(2);
+    const invalid = await api().get('/api/products').query({ maxPrice: 'abc' });
+    expect(invalid.status).toBe(400);
   });
 
   test('поиск экранирует спецсимволы LIKE', async () => {

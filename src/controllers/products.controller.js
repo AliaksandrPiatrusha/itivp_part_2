@@ -24,9 +24,43 @@ const parsePagination = ({ limit, offset }) => {
   return page;
 };
 
+const parsePrice = (value, field) => {
+  if (value === undefined || value === '') return undefined;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number < 0) {
+    throw ApiError.badRequest(`Параметр ${field} должен быть неотрицательным числом`);
+  }
+  return number;
+};
+
+const parseFilters = query => {
+  const minPrice = parsePrice(query.minPrice, 'minPrice');
+  const maxPrice = parsePrice(query.maxPrice, 'maxPrice');
+  if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+    throw ApiError.badRequest('Параметр minPrice не может быть больше maxPrice');
+  }
+  const text = value => (typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined);
+  return {
+    category: text(query.category),
+    size: text(query.size),
+    color: text(query.color),
+    search: text(query.search),
+    minPrice,
+    maxPrice
+  };
+};
+
+const parseSort = sort => {
+  if (sort === undefined || sort === '') return 'default';
+  if (!Object.hasOwn(products.SORTS, sort)) {
+    throw ApiError.badRequest(`Недопустимая сортировка: ${sort}`, Object.keys(products.SORTS));
+  }
+  return sort;
+};
+
 const list = async (req, res) => {
-  const page = parsePagination(req.query);
-  const { rows, total } = await products.findAll(req.query, page);
+  const page = { ...parsePagination(req.query), sort: parseSort(req.query.sort) };
+  const { rows, total } = await products.findAll(parseFilters(req.query), page);
   res.json({
     data: rows,
     meta: {

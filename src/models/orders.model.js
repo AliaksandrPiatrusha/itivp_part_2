@@ -28,6 +28,7 @@ const toDTO = order => {
       productId: i.productId,
       title: i.title,
       size: i.size,
+      color: i.color,
       price: Number(i.price),
       quantity: i.quantity
     })),
@@ -83,6 +84,7 @@ const checkout = ({ userId, customer, items }) =>
         productId: i.productId,
         title: i.title,
         size: i.size,
+        color: i.color || '',
         price: i.price,
         quantity: i.quantity
       })),
@@ -119,6 +121,7 @@ const replace = (id, { customer, items, status }) =>
         productId: i.productId,
         title: i.title,
         size: i.size,
+        color: i.color || '',
         price: i.price,
         quantity: i.quantity
       })),

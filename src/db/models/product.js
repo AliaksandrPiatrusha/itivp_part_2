@@ -6,13 +6,16 @@ module.exports = (sequelize, DataTypes) => {
     static associate(models) {
       Product.hasMany(models.CartItem, { foreignKey: 'productId', as: 'cartItems' });
       Product.hasMany(models.OrderItem, { foreignKey: 'productId', as: 'orderItems' });
+      Product.hasMany(models.Review, { foreignKey: 'productId', as: 'reviews', onDelete: 'CASCADE' });
+      Product.hasMany(models.Favorite, { foreignKey: 'productId', as: 'favorites', onDelete: 'CASCADE' });
     }
   }
   Product.init({
     title: { type: DataTypes.STRING, allowNull: false },
     category: { type: DataTypes.STRING, allowNull: false },
     sizes: { type: DataTypes.JSON, allowNull: false },
-    color: { type: DataTypes.STRING, defaultValue: '' },
+    colors: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
+    description: { type: DataTypes.TEXT, allowNull: false, defaultValue: '' },
     price: {
       type: DataTypes.DECIMAL(10, 2),
       allowNull: false,

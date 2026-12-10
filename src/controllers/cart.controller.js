@@ -3,6 +3,19 @@ const products = require('../models/products.model');
 const ApiError = require('../utils/ApiError');
 const { parseId, requireFields, requirePositiveInt, requireString } = require('../utils/validators');
 
+const resolveColor = (product, color) => {
+  const colors = product.colors || [];
+  if (colors.length === 0) return '';
+  if (color === undefined || color === null || color === '') {
+    throw ApiError.badRequest('Выберите цвет товара', colors);
+  }
+  const value = requireString(color, 'color', 30).toLowerCase();
+  if (!colors.includes(value)) {
+    throw ApiError.badRequest(`Цвет «${value}» недоступен для этого товара`, colors);
+  }
+  return value;
+};
+
 const payload = async (userId, itemId) => {
   const items = await cart.getItems(userId);
   const result = { items, total: cart.total(items) };
@@ -26,16 +39,18 @@ const addItem = async (req, res) => {
   if (!product.sizes.includes(size)) {
     throw ApiError.badRequest(`Размер ${size} недоступен для этого товара`, product.sizes);
   }
+  const color = resolveColor(product, req.body.color);
 
   await cart.addItem({
     userId: req.user.id,
     productId: product.id,
     title: product.title,
     size,
+    color,
     price: product.price,
     quantity
   });
-  const saved = await cart.findSame(req.user.id, product.id, size);
+  const saved = await cart.findSame(req.user.id, product.id, size, color);
   res.status(201).json({ data: await payload(req.user.id, saved.id) });
 };
 
@@ -44,9 +59,9 @@ const updateItem = async (req, res) => {
   if (!req.body || typeof req.body !== 'object') {
     throw ApiError.badRequest('Тело запроса должно быть JSON-объектом');
   }
-  const { quantity, size } = req.body;
-  if (quantity === undefined && size === undefined) {
-    throw ApiError.badRequest('Отсутствуют обязательные поля', ['quantity', 'size']);
+  const { quantity, size, color } = req.body;
+  if (quantity === undefined && size === undefined && color === undefined) {
+    throw ApiError.badRequest('Отсутствуют обязательные поля', ['quantity', 'size', 'color']);
   }
 
   const item = await cart.findItemWithProduct(req.user.id, id);
@@ -63,14 +78,17 @@ const updateItem = async (req, res) => {
     }
     changes.quantity = quantity;
   }
-  if (size !== undefined && size !== item.size) {
-    if (item.product && !item.product.sizes.includes(size)) {
-      throw ApiError.badRequest(`Размер ${size} недоступен для этого товара`, item.product.sizes);
+  const nextSize = size === undefined ? item.size : size;
+  const nextColor = color === undefined || !item.product ? item.color : resolveColor(item.product, color);
+  if (nextSize !== item.size && item.product && !item.product.sizes.includes(nextSize)) {
+    throw ApiError.badRequest(`Размер ${nextSize} недоступен для этого товара`, item.product.sizes);
+  }
+  if (nextSize !== item.size || nextColor !== item.color) {
+    if (await cart.findSame(req.user.id, item.productId, nextSize, nextColor)) {
+      throw ApiError.conflict(`Товар размера ${nextSize}${nextColor ? ` цвета «${nextColor}»` : ''} уже есть в корзине`);
     }
-    if (await cart.findSame(req.user.id, item.productId, size)) {
-      throw ApiError.conflict(`Товар размера ${size} уже есть в корзине`);
-    }
-    changes.size = size;
+    changes.size = nextSize;
+    changes.color = nextColor;
   }
 
   await cart.updateItem(req.user.id, id, changes);

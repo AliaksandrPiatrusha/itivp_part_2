@@ -17,7 +17,8 @@ const toDTO = item => ({
   productId: item.productId,
   title: item.product ? item.product.title : item.title,
   category: item.product ? item.product.category : null,
-  color: item.product ? item.product.color : '',
+  color: item.color,
+  colors: item.product ? item.product.colors : [],
   sizes: item.product ? item.product.sizes : [item.size],
   stock: item.product ? item.product.stock : null,
   size: item.size,
@@ -37,9 +38,10 @@ const getItems = async userId => {
 
 const findItem = (userId, id) => CartItem.findOne({ where: { id, userId } });
 
-const findSame = (userId, productId, size) => CartItem.findOne({ where: { userId, productId, size } });
+const findSame = (userId, productId, size, color = '') =>
+  CartItem.findOne({ where: { userId, productId, size, color } });
 
-const addItem = async ({ userId, productId, title, size, price, quantity }, retried = false) => {
+const addItem = async ({ userId, productId, title, size, color, price, quantity }, retried = false) => {
   try {
     return await sequelize.transaction(async transaction => {
       const product = await Product.findByPk(productId, { transaction, lock: transaction.LOCK.UPDATE });
@@ -47,18 +49,18 @@ const addItem = async ({ userId, productId, title, size, price, quantity }, retr
       if (inCart + quantity > product.stock) throw stockError(inCart, product.stock);
 
       const existing = await CartItem.findOne({
-        where: { userId, productId, size },
+        where: { userId, productId, size, color },
         transaction,
         lock: transaction.LOCK.UPDATE
       });
       if (existing) {
         return existing.increment('quantity', { by: quantity, transaction });
       }
-      return CartItem.create({ userId, productId, title, size, price, quantity }, { transaction });
+      return CartItem.create({ userId, productId, title, size, color, price, quantity }, { transaction });
     });
   } catch (err) {
     if (err instanceof UniqueConstraintError && !retried) {
-      return addItem({ userId, productId, title, size, price, quantity }, true);
+      return addItem({ userId, productId, title, size, color, price, quantity }, true);
     }
     throw err;
   }

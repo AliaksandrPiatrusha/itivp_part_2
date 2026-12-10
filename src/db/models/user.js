@@ -8,6 +8,8 @@ module.exports = (sequelize, DataTypes) => {
     static associate(models) {
       User.hasMany(models.CartItem, { foreignKey: 'userId', as: 'cartItems', onDelete: 'CASCADE' });
       User.hasMany(models.Order, { foreignKey: 'userId', as: 'orders' });
+      User.hasMany(models.Review, { foreignKey: 'userId', as: 'reviews', onDelete: 'CASCADE' });
+      User.hasMany(models.Favorite, { foreignKey: 'userId', as: 'favorites', onDelete: 'CASCADE' });
     }
   }
   User.init({

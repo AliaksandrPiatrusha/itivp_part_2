@@ -11,7 +11,7 @@ const { createSocketServer } = require('../src/realtime/socket');
 const api = () => request(app);
 
 const resetDb = () => sequelize.query(
-  'TRUNCATE "OrderItems", "Orders", "CartItems", "Products", "Users" RESTART IDENTITY CASCADE'
+  'TRUNCATE "Reviews", "Favorites", "OrderItems", "Orders", "CartItems", "Products", "Users" RESTART IDENTITY CASCADE'
 );
 
 const createUser = async ({ email, password = 'secret12', role = 'user' }) => {
@@ -42,7 +42,7 @@ const createProduct = (overrides = {}) => Product.create({
   title: 'Футболка тестовая',
   category: 'tshirts',
   sizes: ['S', 'M', 'L'],
-  color: 'белый',
+  colors: [],
   price: 25.5,
   stock: 10,
   discountPercent: 0,

@@ -68,7 +68,7 @@ const MAX_PRICE = 99999999;
 
 const validateProduct = body => {
   requireFields(body, ['title', 'category', 'sizes', 'price']);
-  const { sizes, price, stock, discountPercent } = body;
+  const { sizes, colors = [], price, stock, discountPercent } = body;
 
   if (!Array.isArray(sizes) || sizes.length === 0 || sizes.length > 20) {
     throw ApiError.badRequest('Поле sizes должно быть непустым массивом (не более 20 размеров)');
@@ -76,6 +76,13 @@ const validateProduct = body => {
   const normalizedSizes = sizes.map(s => requireString(s, 'sizes[]', 10));
   if (new Set(normalizedSizes).size !== normalizedSizes.length) {
     throw ApiError.badRequest('Размеры в поле sizes не должны повторяться');
+  }
+  if (!Array.isArray(colors) || colors.length > 10) {
+    throw ApiError.badRequest('Поле colors должно быть массивом (не более 10 цветов)');
+  }
+  const normalizedColors = colors.map(c => requireString(c, 'colors[]', 30).toLowerCase());
+  if (new Set(normalizedColors).size !== normalizedColors.length) {
+    throw ApiError.badRequest('Цвета в поле colors не должны повторяться');
   }
   if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0 || price > MAX_PRICE) {
     throw ApiError.badRequest('Поле price должно быть положительным числом');
@@ -92,7 +99,8 @@ const validateProduct = body => {
     title: requireString(body.title, 'title', 120),
     category: requireString(body.category, 'category', 50),
     sizes: normalizedSizes,
-    color: optionalString(body.color, 'color', 50),
+    colors: normalizedColors,
+    description: optionalString(body.description, 'description', 2000),
     price: Math.round(price * 100) / 100,
     stock: stock ?? 0,
     discountPercent: discountPercent ?? 0
@@ -127,10 +135,19 @@ const validateOrderItems = items => {
       productId: parseId(item.productId),
       title: requireString(item.title, 'items[].title', 255),
       size: requireString(item.size, 'items[].size', 10),
+      color: optionalString(item.color, 'items[].color', 30),
       price: item.price,
       quantity: item.quantity
     };
   });
+};
+
+const validateReview = body => {
+  requireFields(body, ['rating']);
+  if (!Number.isInteger(body.rating) || body.rating < 1 || body.rating > 5) {
+    throw ApiError.badRequest('Поле rating должно быть целым числом от 1 до 5');
+  }
+  return { rating: body.rating, comment: optionalString(body.comment, 'comment', 1000) };
 };
 
 const parseObjectId = value => {
@@ -155,6 +172,7 @@ module.exports = {
   validateProduct,
   validateCustomer,
   validateOrderItems,
+  validateReview,
   parseObjectId,
   queryString,
   escapeRegex

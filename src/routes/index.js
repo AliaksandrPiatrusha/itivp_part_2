@@ -4,6 +4,7 @@ const usersRoutes = require('./users.routes');
 const productsRoutes = require('./products.routes');
 const cartRoutes = require('./cart.routes');
 const ordersRoutes = require('./orders.routes');
+const favoritesRoutes = require('./favorites.routes');
 const mongoRoutes = require('../mongo/routes');
 const auth = require('../middleware/auth');
 const asyncHandler = require('../utils/asyncHandler');
@@ -17,6 +18,7 @@ router.use('/users', usersRoutes);
 router.use('/products', productsRoutes);
 router.use('/cart', cartRoutes);
 router.use('/orders', ordersRoutes);
+router.use('/favorites', favoritesRoutes);
 router.use('/mongo', mongoRoutes);
 
 module.exports = router;

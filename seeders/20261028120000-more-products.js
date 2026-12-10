@@ -20,8 +20,9 @@ const PRODUCTS = [
 module.exports = {
   async up(queryInterface) {
     const now = new Date();
-    await queryInterface.bulkInsert('Products', PRODUCTS.map(p => ({
+    await queryInterface.bulkInsert('Products', PRODUCTS.map(({ color, ...p }) => ({
       ...p,
+      colors: JSON.stringify([color]),
       sizes: JSON.stringify(p.sizes),
       discountPercent: 0,
       createdAt: now,

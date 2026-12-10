@@ -73,8 +73,13 @@ describe('Валидаторы', () => {
 
   test('validateProduct нормализует товар и задаёт значения по умолчанию', () => {
     expect(v.validateProduct({ title: ' Худи ', category: 'hoodies', sizes: [' M '], price: 10.555 })).toEqual({
-      title: 'Худи', category: 'hoodies', sizes: ['M'], color: '', price: 10.56, stock: 0, discountPercent: 0
+      title: 'Худи', category: 'hoodies', sizes: ['M'], colors: [], description: '', price: 10.56, stock: 0, discountPercent: 0
     });
+    expect(v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], colors: [' Чёрный ', 'белый'], price: 1 }).colors).toEqual(['чёрный', 'белый']);
+    expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], colors: 'чёрный', price: 1 }));
+    expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], colors: new Array(11).fill('x').map((x, i) => x + i), price: 1 }));
+    expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], colors: ['белый', 'Белый'], price: 1 }));
+    expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], price: 1, description: 'x'.repeat(2001) }));
     expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: new Array(21).fill('M'), price: 1 }));
     expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], price: Infinity }));
     expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], price: 1, discountPercent: 5.5 }));
@@ -89,11 +94,22 @@ describe('Валидаторы', () => {
 
   test('validateOrderItems проверяет каждую позицию', () => {
     const item = { productId: '3', title: ' Футболка ', size: 'M', price: 10, quantity: 2 };
-    expect(v.validateOrderItems([item])).toEqual([{ productId: 3, title: 'Футболка', size: 'M', price: 10, quantity: 2 }]);
+    expect(v.validateOrderItems([item])).toEqual([{ productId: 3, title: 'Футболка', size: 'M', color: '', price: 10, quantity: 2 }]);
+    expect(v.validateOrderItems([{ ...item, color: 'белый' }])[0].color).toBe('белый');
     expectApiError(() => v.validateOrderItems([]));
     expectApiError(() => v.validateOrderItems(new Array(101).fill(item)));
     expectApiError(() => v.validateOrderItems([{ ...item, price: '10' }]));
     expectApiError(() => v.validateOrderItems([{ ...item, productId: 'x' }]));
+  });
+
+  test('validateReview проверяет оценку и текст', () => {
+    expect(v.validateReview({ rating: 4, comment: ' Хорошо ' })).toEqual({ rating: 4, comment: 'Хорошо' });
+    expect(v.validateReview({ rating: 5 })).toEqual({ rating: 5, comment: '' });
+    expectApiError(() => v.validateReview({}));
+    expectApiError(() => v.validateReview({ rating: 0 }));
+    expectApiError(() => v.validateReview({ rating: 6 }));
+    expectApiError(() => v.validateReview({ rating: 4.5 }));
+    expectApiError(() => v.validateReview({ rating: 5, comment: 'x'.repeat(1001) }));
   });
 
   test('parseObjectId, queryString и escapeRegex', () => {
