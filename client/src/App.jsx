@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import Layout from './components/Layout';
 import RequireAuth from './components/RequireAuth';
 import useNotifications from './hooks/useNotifications';
+import AdminColorsPage from './pages/AdminColorsPage';
 import AdminProductsPage from './pages/AdminProductsPage';
 import CartPage from './pages/CartPage';
 import CatalogPage from './pages/CatalogPage';
@@ -30,6 +31,7 @@ export default function App() {
 
         <Route element={<RequireAuth role="admin" />}>
           <Route path="admin/products" element={<AdminProductsPage notify={notify} />} />
+          <Route path="admin/colors" element={<AdminColorsPage notify={notify} />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

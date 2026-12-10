@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createProduct, deleteProduct, fetchProducts, getErrorMessage, isCanceled, updateProduct } from '../api';
+import { createColor, createProduct, deleteProduct, fetchProducts, getErrorMessage, isCanceled, updateProduct } from '../api';
 import PhotoField from '../components/PhotoField';
 import ProductImage from '../components/ProductImage';
 import { CATEGORIES, categoryLabel, formatPrice, formatRating } from '../data/catalog';
-import { IMAGE_URL_RE, PALETTE, colorHex, photoOf, stockOf } from '../data/colors';
+import { useColors } from '../context/colorsContext';
+import { IMAGE_URL_RE, colorHex, palette, photoOf, stockOf } from '../data/colors';
 import useDebounce from '../hooks/useDebounce';
 
 const PAGE_SIZE = 10;
@@ -92,6 +93,9 @@ export default function AdminProductsPage({ notify }) {
   const [formError, setFormError] = useState(null);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [newColor, setNewColor] = useState({ name: '', hex: '#9b9ea6' });
+  const [creatingColor, setCreatingColor] = useState(false);
+  const { colors: catalog, apply: applyColors } = useColors();
 
   const debouncedSearch = useDebounce(search.trim(), 400);
   const requestKey = `${debouncedSearch}|${category}|${page}|${reloadKey}`;
@@ -174,6 +178,23 @@ export default function AdminProductsPage({ notify }) {
     const list = splitList(form.colors.toLowerCase());
     if (list.includes(color)) removeColor(color);
     else setForm(prev => ({ ...prev, colors: [...list, color].join(', ') }));
+  };
+
+  const handleCreateColor = async () => {
+    const name = newColor.name.trim().toLowerCase();
+    if (!name) return;
+    setCreatingColor(true);
+    try {
+      const created = await createColor({ name, hex: newColor.hex });
+      applyColors([...catalog.filter(c => c.name !== created.name), created]);
+      setForm(prev => ({ ...prev, colors: [...splitList(prev.colors.toLowerCase()), created.name].join(', ') }));
+      setNewColor({ name: '', hex: '#9b9ea6' });
+      notify('success', `Цвет «${created.name}» добавлен в справочник`);
+    } catch (err) {
+      notify('error', `Не удалось добавить цвет: ${getErrorMessage(err)}`);
+    } finally {
+      setCreatingColor(false);
+    }
   };
 
   const handleSubmit = async e => {
@@ -361,16 +382,37 @@ export default function AdminProductsPage({ notify }) {
             <input name="colors" value={form.colors} onChange={handleChange} placeholder="чёрный, серый" />
           </label>
           <div className="palette-picker" aria-label="Быстрый выбор цвета">
-            {PALETTE.map(c => (
+            {(catalog.length ? catalog.map(c => c.name) : palette()).map(c => (
               <button
                 key={c}
                 type="button"
                 className={`chip chip-sm ${previewColors.includes(c) ? 'active' : ''}`}
                 onClick={() => addColor(c)}
               >
+                <span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(c) }} />
                 {c}
               </button>
             ))}
+          </div>
+          <div className="palette-new">
+            <input
+              type="color"
+              value={newColor.hex}
+              onChange={e => setNewColor(prev => ({ ...prev, hex: e.target.value }))}
+              aria-label="Оттенок нового цвета"
+            />
+            <input
+              type="text"
+              value={newColor.name}
+              onChange={e => setNewColor(prev => ({ ...prev, name: e.target.value }))}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); handleCreateColor(); } }}
+              placeholder="Новый цвет, например «мятный»"
+              maxLength={30}
+              aria-label="Название нового цвета"
+            />
+            <button type="button" className="btn btn-sm" onClick={handleCreateColor} disabled={creatingColor || !newColor.name.trim()}>
+              Добавить
+            </button>
           </div>
           <label className="field">Описание
             <textarea name="description" value={form.description} onChange={handleChange} rows={4} maxLength={2000} />

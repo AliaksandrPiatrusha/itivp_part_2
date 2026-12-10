@@ -93,6 +93,17 @@ const validateColorImages = (value, colors) => {
   return result;
 };
 
+const HEX_RE = /^#[0-9a-f]{6}$/i;
+
+const validateColor = body => {
+  requireFields(body, ['name', 'hex']);
+  const name = requireString(body.name, 'name', 30).toLowerCase();
+  if (typeof body.hex !== 'string' || !HEX_RE.test(body.hex.trim())) {
+    throw ApiError.badRequest('Поле hex должно быть цветом в формате #rrggbb');
+  }
+  return { name, hex: body.hex.trim().toLowerCase() };
+};
+
 const isPlainObject = value => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 const validateVariantStock = (value, colors, sizes) => {
@@ -233,6 +244,7 @@ module.exports = {
   optionalString,
   requireEmail,
   validateProduct,
+  validateColor,
   validateCustomer,
   validateOrderItems,
   validateReview,

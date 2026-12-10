@@ -1,11 +1,13 @@
 import { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MAX_QUANTITY, categoryLabel, formatPrice } from '../data/catalog';
+import { useColors } from '../context/colorsContext';
 import { colorHex, photoOf, stockOf } from '../data/colors';
 import validateItem from '../utils/validateItem';
 import ProductImage from './ProductImage';
 
 function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onCancelEdit, onUpdate, onRemove }) {
+  useColors();
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState(null);
 

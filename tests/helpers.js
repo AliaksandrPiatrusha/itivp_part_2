@@ -11,7 +11,7 @@ const { createSocketServer } = require('../src/realtime/socket');
 const api = () => request(app);
 
 const resetDb = () => sequelize.query(
-  'TRUNCATE "Reviews", "Favorites", "OrderItems", "Orders", "CartItems", "Products", "Users" RESTART IDENTITY CASCADE'
+  'TRUNCATE "Reviews", "Favorites", "OrderItems", "Orders", "CartItems", "Products", "Users", "Colors" RESTART IDENTITY CASCADE'
 );
 
 const createUser = async ({ email, password = 'secret12', role = 'user' }) => {

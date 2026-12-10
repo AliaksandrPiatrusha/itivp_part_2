@@ -213,6 +213,14 @@ a.btn-primary { color: var(--accent-text); }
 .stock-matrix { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
 .stock-matrix th, .stock-matrix td { padding: 3px 4px; text-align: center; }
 .stock-matrix th:first-child { text-align: left; white-space: nowrap; font-weight: 500; }
+.color-preview { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.color-preview .swatch { --size: 44px; }
+.colors-table .swatch { --size: 26px; }
+.product-form input[type=color] { height: 42px; padding: 4px; cursor: pointer; }
+.palette-picker .chip { display: inline-flex; align-items: center; gap: 5px; }
+.palette-new { display: flex; gap: 6px; align-items: center; margin-top: 6px; }
+.palette-new input[type=color] { width: 42px; height: 34px; padding: 2px; flex: none; cursor: pointer; }
+.palette-new input[type=text] { flex: 1; min-width: 0; }
 .remove-color {
   width: 20px;
   height: 20px;

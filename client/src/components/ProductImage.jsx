@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { useColors } from '../context/colorsContext';
 import { mix, shadesOf } from '../data/colors';
 import { mediaUrl } from '../api';
 
@@ -247,6 +248,7 @@ export default function ProductImage({ src, ...props }) {
 }
 
 function ProductDrawing({ category, title = '', color, className = '' }) {
+  useColors();
   const uid = useId().replace(/:/g, '');
   const sheen = `${uid}-sheen`;
   const c = shadesOf(color);

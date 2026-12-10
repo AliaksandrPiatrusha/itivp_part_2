@@ -19,7 +19,13 @@ export const COLOR_HEX = {
   'жёлтый': '#eac23b'
 };
 
-export const PALETTE = Object.keys(COLOR_HEX);
+export const palette = () => Object.keys(COLOR_HEX);
+
+export const registerColors = list => {
+  if (!list?.length) return;
+  for (const key of Object.keys(COLOR_HEX)) delete COLOR_HEX[key];
+  for (const { name, hex } of list) COLOR_HEX[name] = hex;
+};
 
 const hashHue = name => [...name].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
 

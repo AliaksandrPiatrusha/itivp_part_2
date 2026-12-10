@@ -80,7 +80,12 @@ export const createProduct = product => api.post('/products', product).then(unwr
 export const updateProduct = (id, product) => api.put(`/products/${id}`, product).then(unwrap);
 export const deleteProduct = id => api.delete(`/products/${id}`);
 
-export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const fetchColors = signal => api.get('/colors', { signal }).then(unwrap);
+export const createColor = color => api.post('/colors', color).then(unwrap);
+export const updateColor = (id, color) => api.put(`/colors/${id}`, color).then(unwrap);
+export const deleteColor = id => api.delete(`/colors/${id}`);
+
+export const UPLOAD_TYPES =['image/jpeg', 'image/png', 'image/webp'];
 export const UPLOAD_MAX_SIZE = 5 * 1024 * 1024;
 
 export const uploadImage = file =>

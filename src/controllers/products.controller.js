@@ -1,4 +1,6 @@
 const products = require('../models/products.model');
+const colors = require('../models/colors.model');
+const { announceColors } = require('./colors.controller');
 const notifier = require('../realtime/notifier');
 const { announceStock } = require('../realtime/stockUpdates');
 const ApiError = require('../utils/ApiError');
@@ -81,17 +83,23 @@ const getOne = async (req, res) => {
 };
 
 const create = async (req, res) => {
-  const product = await products.create(validateProduct(req.body));
+  const data = validateProduct(req.body);
+  const added = await colors.ensure(data.colors);
+  const product = await products.create(data);
   res.status(201).location(`/api/products/${product.id}`).json({ data: product });
+  if (added) announceColors();
 };
 
 const replace = async (req, res) => {
   const id = parseId(req.params.id);
-  const result = await products.replace(id, validateProduct(req.body));
+  const data = validateProduct(req.body);
+  const added = await colors.ensure(data.colors);
+  const result = await products.replace(id, data);
   if (!result) throw ApiError.notFound(`Товар с id=${id} не найден`);
   const { product: updated, dropped } = result;
   res.json({ data: updated });
   announceStock([updated.id]);
+  if (added) announceColors();
   for (const userId of new Set(dropped.map(d => d.userId))) {
     const variants = dropped.filter(d => d.userId === userId).map(d => [d.color, d.size].filter(Boolean).join(', '));
     notifier.toUser(userId, 'cart:changed', {

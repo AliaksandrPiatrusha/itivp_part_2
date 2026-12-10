@@ -4,7 +4,8 @@ import { fetchProducts, getErrorMessage, isCanceled } from '../api';
 import Icon from '../components/Icon';
 import ProductCard from '../components/ProductCard';
 import { CATEGORIES, SIZES, SORT_OPTIONS, categoryLabel, pluralProducts } from '../data/catalog';
-import { PALETTE, colorHex, withStock } from '../data/colors';
+import { useColors } from '../context/colorsContext';
+import { colorHex, palette, withStock } from '../data/colors';
 import useDebounce from '../hooks/useDebounce';
 import { useSocketEvent } from '../realtime/context';
 
@@ -79,6 +80,7 @@ function PriceFilter({ minPrice, maxPrice, onApply }) {
 }
 
 export default function CatalogPage() {
+  useColors();
   const [params, setParams] = useSearchParams();
   const filters = readFilters(params);
   const [searchDraft, setSearchDraft] = useState(filters.search);
@@ -267,7 +269,7 @@ export default function CatalogPage() {
           <section className="filter-group">
             <h4>Цвет</h4>
             <ul className="color-filter">
-              {PALETTE.map(color => (
+              {palette().map(color => (
                 <li key={color}>
                   <button
                     type="button"

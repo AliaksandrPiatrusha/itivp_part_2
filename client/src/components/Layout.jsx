@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/authContext';
 import { useShop } from '../context/shopContext';
+import ColorsProvider from '../context/ColorsProvider';
 import ShopProvider from '../context/ShopProvider';
 import RealtimeProvider from '../realtime/RealtimeProvider';
 import Icon from './Icon';
@@ -50,6 +51,7 @@ function Header() {
             <NavItem to="/orders" icon="orders" label={isAdmin ? 'Все заказы' : 'Заказы'} />
             <NavItem to="/cart" icon="cart" label="Корзина" count={shop?.cart.count} />
             {isAdmin && <NavItem to="/admin/products" icon="admin" label="Товары" />}
+            {isAdmin && <NavItem to="/admin/colors" icon="palette" label="Цвета" />}
             <div className="nav-user">
               <span className="nav-icon"><Icon name="user" /></span>
               <span className="nav-user-email" title={user.email}>{isAdmin ? 'Администратор' : user.email}</span>
@@ -82,13 +84,21 @@ function Frame({ notifications, onDismiss }) {
 export default function Layout({ notify, notifications, onDismiss }) {
   const { user } = useAuth();
 
-  if (!user) return <Frame notifications={notifications} onDismiss={onDismiss} />;
+  if (!user) {
+    return (
+      <ColorsProvider>
+        <Frame notifications={notifications} onDismiss={onDismiss} />
+      </ColorsProvider>
+    );
+  }
 
   return (
     <RealtimeProvider key={user.id} user={user} notify={notify}>
-      <ShopProvider notify={notify}>
-        <Frame notifications={notifications} onDismiss={onDismiss} />
-      </ShopProvider>
+      <ColorsProvider>
+        <ShopProvider notify={notify}>
+          <Frame notifications={notifications} onDismiss={onDismiss} />
+        </ShopProvider>
+      </ColorsProvider>
     </RealtimeProvider>
   );
 }

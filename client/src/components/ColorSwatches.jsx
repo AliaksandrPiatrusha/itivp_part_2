@@ -1,6 +1,8 @@
+import { useColors } from '../context/colorsContext';
 import { colorHex } from '../data/colors';
 
 export default function ColorSwatches({ colors, value, onChange, size = 'md', label = 'Цвет', soldOut = [] }) {
+  useColors();
   if (!colors?.length) return null;
   return (
     <div className={`swatches swatches-${size}`} role="radiogroup" aria-label={label}>
