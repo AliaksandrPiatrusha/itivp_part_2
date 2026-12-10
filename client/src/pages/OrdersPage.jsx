@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OrderDetails from '../components/OrderDetails';
+import ProductImage from '../components/ProductImage';
 import SupportChat from '../components/SupportChat';
 import { ORDER_STATUSES, formatPrice } from '../data/catalog';
 import useOrders from '../hooks/useOrders';
@@ -49,6 +50,14 @@ export default function OrdersPage({ notify }) {
               {dateFormat.format(new Date(order.createdAt))}
               {isAdmin ? ` · ${order.customer.name} · ${order.customer.email}` : ''}
             </span>
+            <div className="order-thumbs" aria-label={`Товаров в заказе: ${order.items.length}`}>
+              {order.items.slice(0, 5).map(item => (
+                <span key={item.id} className="order-thumb" title={`${item.title}${item.color ? `, ${item.color}` : ''}, ${item.size}`}>
+                  <ProductImage category={item.category} title={item.title} color={item.color} />
+                </span>
+              ))}
+              {order.items.length > 5 && <span className="order-thumb order-thumb-more">+{order.items.length - 5}</span>}
+            </div>
             {isAdmin ? (
               <select
                 value={order.status}

@@ -1,7 +1,9 @@
 import { memo, useState } from 'react';
-import { categoryLabel, formatPrice } from '../data/catalog';
-import { MAX_QUANTITY } from '../data/catalog';
+import { Link } from 'react-router-dom';
+import { MAX_QUANTITY, categoryLabel, formatPrice } from '../data/catalog';
+import { colorHex } from '../data/colors';
 import validateItem from '../utils/validateItem';
+import ProductImage from './ProductImage';
 
 function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onCancelEdit, onUpdate, onRemove }) {
   const [draft, setDraft] = useState(null);
@@ -10,9 +12,11 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
   const max = maxQuantity;
   const locked = isPending || item.isTemp;
   const overStock = !item.isTemp && item.quantity > max;
+  const colors = item.colors ?? [];
+  const href = `/products/${item.productId}${item.color ? `?color=${encodeURIComponent(item.color)}` : ''}`;
 
   const startEdit = () => {
-    setDraft({ size: item.size, quantity: String(item.quantity) });
+    setDraft({ size: item.size, color: item.color || '', quantity: String(item.quantity) });
     setError(null);
     onStartEdit(item.id);
   };
@@ -31,6 +35,7 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
     }
     const changes = {};
     if (draft.size !== item.size) changes.size = draft.size;
+    if (draft.color !== (item.color || '')) changes.color = draft.color;
     if (Number(draft.quantity) !== item.quantity) changes.quantity = Number(draft.quantity);
     onCancelEdit();
     if (Object.keys(changes).length > 0) onUpdate(item.id, changes);
@@ -45,31 +50,46 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
     }
   };
 
+  const thumb = color => (
+    <Link to={href} className="cart-thumb" tabIndex={-1} aria-hidden="true">
+      <ProductImage category={item.category} title={item.title} color={color} />
+    </Link>
+  );
+
   if (isEditing && draft) {
     return (
       <li className="cart-item editing" onKeyDown={handleKeyDown}>
+        {thumb(draft.color)}
         <div className="item-main">
           <h3>{item.title}</h3>
           <p className="muted">
             {formatPrice(item.price)} за шт. · на складе {item.stock ?? '—'} · для этой позиции доступно до {max}
           </p>
-        </div>
-        <div className="edit-grid">
-          <label className="field">
-            <span>Размер</span>
-            <select name="size" value={draft.size} onChange={handleChange} autoFocus>
-              {item.sizes.map(s => <option key={s} value={s}>{s}</option>)}
-            </select>
-          </label>
-          <label className="field">
-            <span>Кол-во</span>
-            <input name="quantity" type="number" min="1" max={MAX_QUANTITY} value={draft.quantity} onChange={handleChange} />
-          </label>
-        </div>
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="item-actions">
-          <button type="button" className="btn btn-primary" onClick={save}>Сохранить</button>
-          <button type="button" className="btn" onClick={onCancelEdit}>Отмена</button>
+          <div className="edit-grid">
+            {colors.length > 0 && (
+              <label className="field">
+                <span>Цвет</span>
+                <select name="color" value={draft.color} onChange={handleChange}>
+                  {colors.map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+            )}
+            <label className="field">
+              <span>Размер</span>
+              <select name="size" value={draft.size} onChange={handleChange} autoFocus>
+                {item.sizes.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+            </label>
+            <label className="field">
+              <span>Кол-во</span>
+              <input name="quantity" type="number" min="1" max={MAX_QUANTITY} value={draft.quantity} onChange={handleChange} />
+            </label>
+          </div>
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="item-actions">
+            <button type="button" className="btn btn-primary" onClick={save}>Сохранить</button>
+            <button type="button" className="btn" onClick={onCancelEdit}>Отмена</button>
+          </div>
         </div>
       </li>
     );
@@ -77,43 +97,53 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
 
   return (
     <li className={`cart-item ${locked ? 'pending' : ''}`} aria-busy={locked}>
+      {thumb(item.color)}
       <div className="item-main">
         <span className="badge">{categoryLabel(item.category)}</span>
         <h3>
-          {item.title}
+          <Link to={href} className="plain-link">{item.title}</Link>
           {locked && <span className="spinner spinner-sm" title="Синхронизация с сервером" />}
         </h3>
-        <p className="muted">
-          Размер {item.size}{item.color ? ` · ${item.color}` : ''} · {formatPrice(item.price)} за шт.
-          {item.isTemp && ' · сохраняется…'}
+        <p className="item-props">
+          {item.color && (
+            <span className="item-color">
+              <span className="swatch swatch-static swatch-xs" style={{ '--swatch': colorHex(item.color) }} />
+              {item.color}
+            </span>
+          )}
+          <span>Размер {item.size}</span>
+          <span className="muted">{formatPrice(item.price)} за шт.</span>
+          {item.isTemp && <span className="muted">сохраняется…</span>}
         </p>
         {overStock && (
           <p className="error stock-warning">
             На складе {item.stock}, для этой позиции доступно {max}: уменьшите количество
           </p>
         )}
+        <div className="item-actions">
+          <button type="button" className="link" onClick={startEdit} disabled={locked}>Изменить</button>
+          <button type="button" className="link link-danger" onClick={() => onRemove(item.id)} disabled={locked}>Удалить</button>
+        </div>
       </div>
-      <div className="qty" aria-label="Количество">
-        <button
-          type="button"
-          className="btn btn-icon"
-          onClick={() => onUpdate(item.id, { quantity: item.quantity - 1 })}
-          disabled={locked || item.quantity <= 1}
-          aria-label="Уменьшить"
-        >−</button>
-        <span>{item.quantity}</span>
-        <button
-          type="button"
-          className="btn btn-icon"
-          onClick={() => onUpdate(item.id, { quantity: item.quantity + 1 })}
-          disabled={locked || item.quantity >= MAX_QUANTITY}
-          aria-label="Увеличить"
-        >+</button>
-      </div>
-      <strong className="item-total">{formatPrice(item.price * item.quantity)}</strong>
-      <div className="item-actions">
-        <button type="button" className="btn" onClick={startEdit} disabled={locked}>Изменить</button>
-        <button type="button" className="btn btn-danger" onClick={() => onRemove(item.id)} disabled={locked}>Удалить</button>
+      <div className="item-side">
+        <strong className="item-total">{formatPrice(item.price * item.quantity)}</strong>
+        <div className="qty" aria-label="Количество">
+          <button
+            type="button"
+            className="btn btn-icon"
+            onClick={() => onUpdate(item.id, { quantity: item.quantity - 1 })}
+            disabled={locked || item.quantity <= 1}
+            aria-label="Уменьшить"
+          >−</button>
+          <span>{item.quantity}</span>
+          <button
+            type="button"
+            className="btn btn-icon"
+            onClick={() => onUpdate(item.id, { quantity: item.quantity + 1 })}
+            disabled={locked || item.quantity >= MAX_QUANTITY}
+            aria-label="Увеличить"
+          >+</button>
+        </div>
       </div>
     </li>
   );

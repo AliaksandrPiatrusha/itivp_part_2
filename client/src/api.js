@@ -40,19 +40,41 @@ export const login = (email, password) => api.post('/auth/login', { email, passw
 export const register = (email, password) => api.post('/auth/register', { email, password }).then(unwrap);
 
 
-export const fetchProducts = ({ search, category, limit, offset } = {}, signal) =>
-  api.get('/products', {
-    params: {
-      ...(search ? { search } : {}),
-      ...(category && category !== 'all' ? { category } : {}),
-      ...(limit ? { limit, offset: offset ?? 0 } : {})
-    },
-    signal
-  }).then(response => {
+const PRODUCT_FILTERS = ['search', 'category', 'color', 'size', 'minPrice', 'maxPrice', 'sort'];
+
+export const fetchProducts = (params = {}, signal) => {
+  const query = {};
+  for (const key of PRODUCT_FILTERS) {
+    const value = params[key];
+    if (value !== undefined && value !== null && value !== '' && value !== 'all') query[key] = value;
+  }
+  if (params.limit) {
+    query.limit = params.limit;
+    query.offset = params.offset ?? 0;
+  }
+  return api.get('/products', { params: query, signal }).then(response => {
     const { data, meta } = response.data;
     return { items: data, total: meta?.total ?? data.length, hasMore: Boolean(meta?.hasMore) };
   });
+};
 
+export const fetchProduct = (id, signal) => api.get(`/products/${id}`, { signal }).then(unwrap);
+
+
+export const fetchReviews = (productId, signal) =>
+  api.get(`/products/${productId}/reviews`, { signal }).then(response => ({
+    items: response.data.data,
+    summary: response.data.meta
+  }));
+export const createReview = (productId, review) => api.post(`/products/${productId}/reviews`, review).then(unwrap);
+export const updateReview = (productId, id, review) =>
+  api.put(`/products/${productId}/reviews/${id}`, review).then(unwrap);
+export const deleteReview = (productId, id) => api.delete(`/products/${productId}/reviews/${id}`);
+
+
+export const fetchFavorites = signal => api.get('/favorites', { signal }).then(unwrap);
+export const addFavorite = productId => api.post('/favorites', { productId }).then(unwrap);
+export const removeFavorite = productId => api.delete(`/favorites/${productId}`);
 
 export const createProduct = product => api.post('/products', product).then(unwrap);
 export const updateProduct = (id, product) => api.put(`/products/${id}`, product).then(unwrap);

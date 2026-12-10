@@ -1,0 +1,95 @@
+import { memo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useShop } from '../context/shopContext';
+import { categoryLabel, formatPrice, formatRating, pluralReviews } from '../data/catalog';
+import ColorSwatches from './ColorSwatches';
+import Icon from './Icon';
+import ProductImage from './ProductImage';
+
+function ProductCard({ product, preferColor }) {
+  const shop = useShop();
+  const navigate = useNavigate();
+  const [color, setColor] = useState(product.colors.includes(preferColor) ? preferColor : product.colors[0] ?? '');
+  const [picking, setPicking] = useState(false);
+
+  const href = `/products/${product.id}${color ? `?color=${encodeURIComponent(color)}` : ''}`;
+  const isFavorite = Boolean(shop?.favorites.ids.has(product.id));
+  const inCart = shop?.cart.inCart[product.id] || 0;
+  const available = product.stock - inCart;
+
+  const requireLogin = message => navigate('/login', { state: { from: href, message } });
+
+  const handleFavorite = () => {
+    if (!shop) requireLogin('Войдите, чтобы добавлять товары в избранное');
+    else shop.favorites.toggle(product);
+  };
+
+  const add = size => {
+    setPicking(false);
+    shop.cart.addItem(product, size, 1, color);
+  };
+
+  const handleCart = () => {
+    if (!shop) requireLogin('Войдите, чтобы добавлять товары в корзину');
+    else if (product.sizes.length === 1) add(product.sizes[0]);
+    else setPicking(true);
+  };
+
+  let action;
+  if (product.stock < 1) {
+    action = <button type="button" className="btn btn-block-sm" disabled>Нет в наличии</button>;
+  } else if (shop && available < 1) {
+    action = <Link to="/cart" className="btn btn-block-sm">Всё в корзине</Link>;
+  } else if (picking) {
+    action = (
+      <div className="size-picker" role="group" aria-label={`Размер для «${product.title}»`}>
+        {product.sizes.map(s => (
+          <button key={s} type="button" className="chip" onClick={() => add(s)}>{s}</button>
+        ))}
+        <button type="button" className="chip chip-close" onClick={() => setPicking(false)} aria-label="Закрыть">×</button>
+      </div>
+    );
+  } else {
+    action = (
+      <button type="button" className="btn btn-primary btn-block-sm" onClick={handleCart}>
+        <Icon name="cart" size={18} />
+        {inCart > 0 ? `В корзину · уже ${inCart}` : 'В корзину'}
+      </button>
+    );
+  }
+
+  return (
+    <article className="product-card" aria-label={product.title}>
+      <Link to={href} className="product-card-media">
+        <ProductImage category={product.category} title={product.title} color={color} />
+        {product.stock < 1 && <span className="ribbon">Нет в наличии</span>}
+        {product.stock > 0 && product.stock <= 5 && <span className="ribbon ribbon-warn">Осталось {product.stock}</span>}
+      </Link>
+      <button
+        type="button"
+        className={`fav-btn ${isFavorite ? 'active' : ''}`}
+        onClick={handleFavorite}
+        aria-pressed={isFavorite}
+        aria-label={isFavorite ? 'Убрать из избранного' : 'Добавить в избранное'}
+      >
+        <Icon name="heart" size={20} filled={isFavorite} />
+      </button>
+      <div className="product-card-body">
+        <strong className="product-card-price">{formatPrice(product.price)}</strong>
+        <Link to={href} className="product-card-title">
+          <span className="muted">{categoryLabel(product.category)} / </span>{product.title}
+        </Link>
+        <span className="product-card-rating">
+          <Icon name="star" size={15} filled className="star-icon" />
+          {product.reviewsCount > 0
+            ? <>{formatRating(product.rating)} <span className="muted">· {pluralReviews(product.reviewsCount)}</span></>
+            : <span className="muted">нет отзывов</span>}
+        </span>
+        <ColorSwatches colors={product.colors} value={color} onChange={setColor} size="sm" label={`Цвет «${product.title}»`} />
+        <div className="product-card-action">{action}</div>
+      </div>
+    </article>
+  );
+}
+
+export default memo(ProductCard);

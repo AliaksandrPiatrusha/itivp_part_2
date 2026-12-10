@@ -4,7 +4,11 @@ const ApiError = require('../utils/ApiError');
 
 const STATUSES = Order.STATUSES;
 
-const itemsInclude = { model: OrderItem, as: 'items' };
+const itemsInclude = {
+  model: OrderItem,
+  as: 'items',
+  include: [{ model: Product, as: 'product', attributes: ['category'] }]
+};
 
 const calcTotal = items =>
   Number(items.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0).toFixed(2));
@@ -29,6 +33,7 @@ const toDTO = order => {
       title: i.title,
       size: i.size,
       color: i.color,
+      category: i.product?.category ?? null,
       price: Number(i.price),
       quantity: i.quantity
     })),

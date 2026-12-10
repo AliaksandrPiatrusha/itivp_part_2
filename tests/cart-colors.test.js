@@ -52,5 +52,8 @@ describe('Корзина: выбор цвета', () => {
     const res = await api().post('/api/orders').set(bearer(tokens.userToken)).send({ customer });
     expect(res.status).toBe(201);
     expect(res.body.data.items.map(i => `${i.size}/${i.color}`).sort()).toEqual(['L/чёрный', 'M/чёрный']);
+    expect(res.body.data.items.every(i => i.category === product.category)).toBe(true);
+    const fetched = await api().get(`/api/orders/${res.body.data.id}`).set(bearer(tokens.userToken));
+    expect(fetched.body.data.items[0].category).toBe(product.category);
   });
 });

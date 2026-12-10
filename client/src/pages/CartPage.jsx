@@ -5,7 +5,7 @@ import CartStats from '../components/CartStats';
 import CheckoutForm from '../components/CheckoutForm';
 import SupportChat from '../components/SupportChat';
 import { CATEGORIES, formatPrice } from '../data/catalog';
-import useCart from '../hooks/useCart';
+import { useShop } from '../context/shopContext';
 import { quantityLimit } from '../utils/validateItem';
 
 const SORTS = {
@@ -18,7 +18,7 @@ const SORTS = {
 
 export default function CartPage({ notify }) {
   const { items, inCart, status, loadError, reload, pending, isSyncing, updateItem, removeItem, clear } =
-    useCart(notify);
+    useShop().cart;
 
   const [category, setCategory] = useState('all');
   const [search, setSearch] = useState('');
@@ -94,7 +94,7 @@ export default function CartPage({ notify }) {
       </div>
     );
   } else if (items.length === 0) {
-    content = <p className="placeholder">Корзина пуста. <Link to="/">Перейти в каталог</Link></p>;
+    content = <div className="empty-state"><h3>В корзине пока пусто</h3><p className="muted">Загляните в каталог — там много интересного</p><Link to="/" className="btn btn-primary">Перейти в каталог</Link></div>;
   } else if (visibleItems.length === 0) {
     content = (
       <p className="placeholder">

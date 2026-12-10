@@ -82,7 +82,7 @@ npm run lint             # oxlint
 
  api.js: интерцептор добавляет  Authorization: Bearer <token>  к каждому запросу
                                                            cors() → auth (jwt.verify) → контроллер
- CartForm ── fetchProducts() ─ GET /api/products?search=&limit=6&offset=
+ CatalogPage ─ fetchProducts() GET /api/products?search=&color=&sort=&limit=12&offset=
                                                          ─▶ findAndCountAll(iLike) ─────▶ Products
           ◀──────────────── { data: [...], meta: { total, hasMore } } ──
  useCart  ── fetchCart() ───── GET /api/cart ─────────────▶ CartItem.findAll ────────────▶ CartItems
@@ -98,21 +98,29 @@ npm run lint             # oxlint
 
 ```
 src/
-  api.js                     — axios-инстанс, интерцепторы (токен, 401), функции API, getErrorMessage
-  App.jsx                    — шапка, выбор между формой входа и корзиной, уведомления
-  hooks/useAuth.js           — вход/регистрация/выход, хранение JWT, реакция на 401
-  hooks/useCart.js           — загрузка корзины и CRUD с оптимистичным обновлением и откатом
-  hooks/useDebounce.js       — debounce значения (поиск по каталогу)
-  hooks/useNotifications.js  — очередь всплывающих уведомлений
-  components/LoginForm.jsx   — форма входа/регистрации
-  components/CartList.jsx    — основной компонент корзины: состояния загрузки/ошибки, фильтры, сортировка
-  components/CartForm.jsx    — поиск по каталогу на сервере (debounce + AbortController),
-                               «Показать ещё» (limit/offset) и добавление
-  components/CartItemRow.jsx — строка корзины, редактирование (React.memo)
-  components/CartStats.jsx   — блок «Итого» и индикатор синхронизации
-  components/Toasts.jsx      — уведомления с автоскрытием
-  data/catalog.js            — категории, форматирование цены
-  utils/validateItem.js      — проверка размера и количества перед отправкой
+  api.js                       — axios-инстанс, интерцепторы (токен, 401), функции API, getErrorMessage
+  App.jsx                      — маршруты: каталог, /products/:id, корзина, избранное, заказы, админка
+  context/                     — AuthProvider (JWT), ShopProvider (общая корзина и избранное для шапки и страниц)
+  realtime/                    — Socket.IO: подключение, чат, уведомления, остатки товаров
+  hooks/useCart.js             — корзина: CRUD с оптимистичным обновлением и откатом, цвет позиции
+  hooks/useFavorites.js        — избранное: загрузка и переключение с откатом при ошибке
+  hooks/useOrders.js           — заказы покупателя и администратора
+  hooks/useDebounce.js         — debounce значения (поиск)
+  pages/CatalogPage.jsx        — витрина: фильтры в URL, сортировка, «Показать ещё»
+  pages/ProductPage.jsx        — товар: цвета, размеры, количество, покупка, отзывы
+  pages/FavoritesPage.jsx      — избранное
+  pages/CartPage.jsx           — корзина, итог, оформление, чат
+  pages/OrdersPage.jsx         — заказы с миниатюрами
+  pages/AdminProductsPage.jsx  — таблица товаров с постраничным выводом и форма товара
+  components/ProductImage.jsx  — SVG-иллюстрация товара по категории, перекрашивается под цвет
+  components/ProductCard.jsx   — карточка товара: цена, рейтинг, цвета, избранное, быстрый выбор размера
+  components/Reviews.jsx       — отзывы: сводка, распределение оценок, создание/изменение/удаление
+  components/Stars.jsx         — звёзды рейтинга и выбор оценки
+  components/ColorSwatches.jsx — выбор цвета
+  components/CartItemRow.jsx   — позиция корзины, редактирование цвета, размера, количества
+  data/catalog.js              — категории, размеры, сортировки, форматирование
+  data/colors.js               — палитра названий цветов → HEX
+  utils/validateItem.js        — проверка размера и количества перед отправкой
 ```
 
 Материалы для отчёта — [REPORT-lab25.md](REPORT-lab25.md).

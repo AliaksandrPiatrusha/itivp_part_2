@@ -1,23 +1,43 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { createProduct, deleteProduct, fetchProducts, getErrorMessage, isCanceled, updateProduct } from '../api';
-import { CATEGORIES, categoryLabel, formatPrice } from '../data/catalog';
+import ProductImage from '../components/ProductImage';
+import { CATEGORIES, categoryLabel, formatPrice, formatRating } from '../data/catalog';
+import { PALETTE, colorHex } from '../data/colors';
 import useDebounce from '../hooks/useDebounce';
 
-const EMPTY_FORM = { title: '', category: CATEGORIES[0].value, sizes: '', color: '', price: '', stock: '0', discountPercent: '0' };
+const PAGE_SIZE = 10;
+const MAX_COLORS = 10;
+
+const EMPTY_FORM = {
+  title: '',
+  category: CATEGORIES[0].value,
+  sizes: '',
+  colors: '',
+  description: '',
+  price: '',
+  stock: '0',
+  discountPercent: '0'
+};
 
 const toForm = product => ({
   title: product.title,
   category: product.category,
   sizes: product.sizes.join(', '),
-  color: product.color || '',
+  colors: product.colors.join(', '),
+  description: product.description || '',
   price: String(product.price),
   stock: String(product.stock),
   discountPercent: String(product.discountPercent ?? 0)
 });
 
+const splitList = value => value.split(',').map(s => s.trim()).filter(Boolean);
+
 const parseForm = form => {
   const title = form.title.trim();
-  const sizes = form.sizes.split(',').map(s => s.trim()).filter(Boolean);
+  const sizes = splitList(form.sizes);
+  const colors = splitList(form.colors.toLowerCase());
+  const description = form.description.trim();
   const price = Number(form.price);
   const stock = Number(form.stock);
   const discountPercent = Number(form.discountPercent);
@@ -25,18 +45,24 @@ const parseForm = form => {
   if (!title) return { error: 'Укажите название товара' };
   if (title.length > 120) return { error: 'Название не длиннее 120 символов' };
   if (sizes.length === 0) return { error: 'Укажите хотя бы один размер' };
+  if (colors.length > MAX_COLORS) return { error: `Не больше ${MAX_COLORS} цветов` };
+  if (new Set(colors).size !== colors.length) return { error: 'Цвета не должны повторяться' };
+  if (colors.some(c => c.length > 30)) return { error: 'Название цвета не длиннее 30 символов' };
+  if (description.length > 2000) return { error: 'Описание не длиннее 2000 символов' };
   if (!Number.isFinite(price) || price <= 0) return { error: 'Цена должна быть положительным числом' };
   if (!Number.isInteger(stock) || stock < 0) return { error: 'Остаток должен быть целым неотрицательным числом' };
   if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
     return { error: 'Скидка должна быть целым числом от 0 до 100' };
   }
-  return { data: { title, category: form.category, sizes, color: form.color.trim(), price, stock, discountPercent } };
+  return { data: { title, category: form.category, sizes, colors, description, price, stock, discountPercent } };
 };
 
 export default function AdminProductsPage({ notify }) {
   const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
-  const [loaded, setLoaded] = useState({ key: null, status: 'loading', items: [], error: null });
+  const [loaded, setLoaded] = useState({ key: null, status: 'loading', items: [], total: 0, error: null });
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState(null);
@@ -44,17 +70,18 @@ export default function AdminProductsPage({ notify }) {
   const [deletingId, setDeletingId] = useState(null);
 
   const debouncedSearch = useDebounce(search.trim(), 400);
-  const requestKey = `${debouncedSearch}|${reloadKey}`;
+  const requestKey = `${debouncedSearch}|${category}|${page}|${reloadKey}`;
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchProducts({ search: debouncedSearch, limit: 100 }, controller.signal)
-      .then(({ items }) => setLoaded({ key: requestKey, status: 'ready', items, error: null }))
+    const key = `${debouncedSearch}|${category}|${page}|${reloadKey}`;
+    fetchProducts({ search: debouncedSearch, category, sort: 'new', limit: PAGE_SIZE, offset: page * PAGE_SIZE }, controller.signal)
+      .then(({ items, total }) => setLoaded({ key, status: 'ready', items, total, error: null }))
       .catch(error => {
-        if (!isCanceled(error)) setLoaded({ key: requestKey, status: 'error', items: [], error: getErrorMessage(error) });
+        if (!isCanceled(error)) setLoaded({ key, status: 'error', items: [], total: 0, error: getErrorMessage(error) });
       });
     return () => controller.abort();
-  }, [debouncedSearch, requestKey]);
+  }, [debouncedSearch, category, page, reloadKey]);
 
   useEffect(() => {
     const previous = document.title;
@@ -64,8 +91,14 @@ export default function AdminProductsPage({ notify }) {
     };
   }, []);
 
-  const state = loaded.key === requestKey ? loaded : { ...loaded, status: 'loading' };
-  const setState = updater => setLoaded(prev => ({ ...updater(prev), key: prev.key }));
+  const state = loaded.key === requestKey ? loaded : { ...loaded, status: loaded.key ? 'refreshing' : 'loading' };
+  const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
+  const reload = () => setReloadKey(k => k + 1);
+
+  const changeSearch = value => {
+    setSearch(value);
+    setPage(0);
+  };
 
   const startCreate = () => {
     setEditingId(null);
@@ -81,6 +114,12 @@ export default function AdminProductsPage({ notify }) {
 
   const handleChange = e => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
 
+  const addColor = color => {
+    const list = splitList(form.colors);
+    if (list.includes(color)) setForm(prev => ({ ...prev, colors: list.filter(c => c !== color).join(', ') }));
+    else setForm(prev => ({ ...prev, colors: [...list, color].join(', ') }));
+  };
+
   const handleSubmit = async e => {
     e.preventDefault();
     const { data, error } = parseForm(form);
@@ -93,12 +132,13 @@ export default function AdminProductsPage({ notify }) {
     try {
       if (editingId) {
         const updated = await updateProduct(editingId, data);
-        setState(prev => ({ ...prev, items: prev.items.map(p => (p.id === updated.id ? updated : p)) }));
+        setLoaded(prev => ({ ...prev, items: prev.items.map(p => (p.id === updated.id ? { ...p, ...updated } : p)) }));
         notify('success', `Товар «${updated.title}» сохранён`);
       } else {
         const created = await createProduct(data);
-        setState(prev => ({ ...prev, items: [...prev.items, created] }));
         notify('success', `Товар «${created.title}» добавлен`);
+        setPage(0);
+        reload();
       }
       startCreate();
     } catch (err) {
@@ -113,9 +153,10 @@ export default function AdminProductsPage({ notify }) {
     setDeletingId(product.id);
     try {
       await deleteProduct(product.id);
-      setState(prev => ({ ...prev, items: prev.items.filter(p => p.id !== product.id) }));
       if (editingId === product.id) startCreate();
       notify('success', `Товар «${product.title}» удалён`);
+      if (state.items.length === 1 && page > 0) setPage(p => p - 1);
+      else reload();
     } catch (err) {
       notify('error', `Не удалось удалить товар: ${getErrorMessage(err)}`);
     } finally {
@@ -123,21 +164,27 @@ export default function AdminProductsPage({ notify }) {
     }
   };
 
+  const previewColors = splitList(form.colors.toLowerCase());
+
   return (
-    <div className="layout">
+    <div className="admin-layout">
       <section className="card">
         <div className="list-header">
-          <h2>Товары</h2>
-          <button type="button" className="link" onClick={() => setReloadKey(k => k + 1)}>Обновить</button>
+          <h2>Товары <span className="muted">{state.status === 'ready' ? state.total : ''}</span></h2>
+          <button type="button" className="link" onClick={reload}>Обновить</button>
         </div>
-        <div className="toolbar toolbar-1">
+        <div className="toolbar toolbar-2">
           <input
             type="search"
             value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Поиск по названию или цвету"
+            onChange={e => changeSearch(e.target.value)}
+            placeholder="Поиск по названию, описанию или цвету"
             aria-label="Поиск товаров"
           />
+          <select value={category} onChange={e => { setCategory(e.target.value); setPage(0); }} aria-label="Категория">
+            <option value="">Все категории</option>
+            {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
         </div>
 
         {state.status === 'loading' && (
@@ -146,37 +193,87 @@ export default function AdminProductsPage({ notify }) {
         {state.status === 'error' && (
           <div className="placeholder placeholder-error" role="alert">
             <span>Не удалось загрузить товары. {state.error}</span>
-            <button type="button" className="btn btn-primary" onClick={() => setReloadKey(k => k + 1)}>Повторить</button>
+            <button type="button" className="btn btn-primary" onClick={reload}>Повторить</button>
           </div>
         )}
-        {state.status === 'ready' && state.items.length === 0 && <p className="placeholder">Товары не найдены</p>}
+        {state.status !== 'loading' && state.status !== 'error' && state.items.length === 0 && (
+          <p className="placeholder">Товары не найдены</p>
+        )}
 
-        {state.status === 'ready' && state.items.length > 0 && (
-          <ul className="cart-items">
-            {state.items.map(product => (
-              <li key={product.id} className={`cart-item admin-row ${editingId === product.id ? 'selected' : ''}`}>
-                <div className="item-main">
-                  <h3>{product.title}</h3>
-                  <span className="muted">
-                    {categoryLabel(product.category)} · {product.sizes.join(', ')}{product.color ? ` · ${product.color}` : ''}
-                  </span>
-                </div>
-                <span className="muted">остаток {product.stock}</span>
-                <span className="item-total">{formatPrice(product.price)}</span>
-                <div className="item-actions">
-                  <button type="button" className="btn" onClick={() => startEdit(product)}>Изменить</button>
-                  <button
-                    type="button"
-                    className="btn btn-danger"
-                    onClick={() => handleDelete(product)}
-                    disabled={deletingId === product.id}
-                  >
-                    Удалить
-                  </button>
-                </div>
-              </li>
+        {state.status !== 'loading' && state.items.length > 0 && (
+          <div className={`table-wrap ${state.status === 'refreshing' ? 'is-loading' : ''}`}>
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th scope="col">Товар</th>
+                  <th scope="col">Цвета</th>
+                  <th scope="col">Рейтинг</th>
+                  <th scope="col" className="num">Остаток</th>
+                  <th scope="col" className="num">Цена</th>
+                  <th scope="col"><span className="visually-hidden">Действия</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.items.map(product => (
+                  <tr key={product.id} className={editingId === product.id ? 'selected' : ''}>
+                    <td>
+                      <div className="admin-product">
+                        <Link to={`/products/${product.id}`} className="admin-thumb" aria-hidden="true" tabIndex={-1}>
+                          <ProductImage category={product.category} title={product.title} color={product.colors[0]} />
+                        </Link>
+                        <div>
+                          <Link to={`/products/${product.id}`} className="plain-link"><strong>{product.title}</strong></Link>
+                          <span className="muted">{categoryLabel(product.category)} · {product.sizes.join(', ')}</span>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <span className="color-dots">
+                        {product.colors.length === 0 && <span className="muted">—</span>}
+                        {product.colors.map(c => (
+                          <span key={c} className="swatch swatch-static swatch-xs" title={c} style={{ '--swatch': colorHex(c) }} />
+                        ))}
+                      </span>
+                    </td>
+                    <td>{product.reviewsCount ? `★ ${formatRating(product.rating)} (${product.reviewsCount})` : <span className="muted">—</span>}</td>
+                    <td className={`num ${product.stock < 1 ? 'text-danger' : ''}`}>{product.stock}</td>
+                    <td className="num">{formatPrice(product.price)}</td>
+                    <td>
+                      <div className="item-actions">
+                        <button type="button" className="btn btn-sm" onClick={() => startEdit(product)}>Изменить</button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger"
+                          onClick={() => handleDelete(product)}
+                          disabled={deletingId === product.id}
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {state.total > PAGE_SIZE && (
+          <nav className="pagination" aria-label="Страницы">
+            <button type="button" className="btn btn-sm" onClick={() => setPage(p => p - 1)} disabled={page === 0}>‹ Назад</button>
+            {Array.from({ length: pages }, (_, i) => (
+              <button
+                key={i}
+                type="button"
+                className={`btn btn-sm ${i === page ? 'btn-primary' : ''}`}
+                aria-current={i === page ? 'page' : undefined}
+                onClick={() => setPage(i)}
+              >
+                {i + 1}
+              </button>
             ))}
-          </ul>
+            <button type="button" className="btn btn-sm" onClick={() => setPage(p => p + 1)} disabled={page >= pages - 1}>Вперёд ›</button>
+          </nav>
         )}
       </section>
 
@@ -185,6 +282,9 @@ export default function AdminProductsPage({ notify }) {
           <div className="list-header">
             <h2>{editingId ? `Товар №${editingId}` : 'Новый товар'}</h2>
             {editingId && <button type="button" className="link" onClick={startCreate}>Отмена</button>}
+          </div>
+          <div className="form-preview">
+            <ProductImage category={form.category} title={form.title} color={previewColors[0]} />
           </div>
           <label className="field">Название
             <input name="title" value={form.title} onChange={handleChange} maxLength={120} required />
@@ -197,8 +297,23 @@ export default function AdminProductsPage({ notify }) {
           <label className="field">Размеры через запятую
             <input name="sizes" value={form.sizes} onChange={handleChange} placeholder="S, M, L" required />
           </label>
-          <label className="field">Цвет
-            <input name="color" value={form.color} onChange={handleChange} maxLength={50} />
+          <label className="field">Цвета через запятую
+            <input name="colors" value={form.colors} onChange={handleChange} placeholder="чёрный, серый" />
+          </label>
+          <div className="palette-picker" aria-label="Быстрый выбор цвета">
+            {PALETTE.map(c => (
+              <button
+                key={c}
+                type="button"
+                className={`chip chip-sm ${previewColors.includes(c) ? 'active' : ''}`}
+                onClick={() => addColor(c)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <label className="field">Описание
+            <textarea name="description" value={form.description} onChange={handleChange} rows={4} maxLength={2000} />
           </label>
           <div className="form-row">
             <label className="field">Цена, BYN

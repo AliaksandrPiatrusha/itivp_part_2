@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchOrder, getErrorMessage, isCanceled } from '../api';
 import { ORDER_STATUSES, formatPrice } from '../data/catalog';
+import ProductImage from './ProductImage';
 
 const ADDRESS_PREFIX_RE = /^(г\.|ул\.)/i;
 
@@ -61,7 +62,7 @@ export default function OrderDetails({ orderId, latest, isAdmin, onSave, onDelet
     setBusy(true);
     const saved = await onSave(order.id, {
       customer: { ...order.customer, name, address },
-      items: order.items.map(({ productId, title, size, price, quantity }) => ({ productId, title, size, price, quantity })),
+      items: order.items.map(({ productId, title, size, color, price, quantity }) => ({ productId, title, size, color, price, quantity })),
       status: form.status
     });
     setBusy(false);
@@ -83,8 +84,14 @@ export default function OrderDetails({ orderId, latest, isAdmin, onSave, onDelet
       <ul className="order-items">
         {order.items.map(item => (
           <li key={item.id}>
-            <span>{item.title} · {item.size} × {item.quantity}</span>
-            <span>{formatPrice(item.price * item.quantity)}</span>
+            <span className="order-thumb" aria-hidden="true">
+              <ProductImage category={item.category} title={item.title} color={item.color} />
+            </span>
+            <span className="order-item-text">
+              {item.title}
+              <span className="muted">{[item.color, `размер ${item.size}`].filter(Boolean).join(' · ')} · {item.quantity} шт. × {formatPrice(item.price)}</span>
+            </span>
+            <strong>{formatPrice(item.price * item.quantity)}</strong>
           </li>
         ))}
       </ul>

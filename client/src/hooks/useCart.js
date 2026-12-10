@@ -68,8 +68,8 @@ export default function useCart(notify) {
   const replaceItem = (id, item) =>
     setItems(prev => prev.map(i => (i.id === id && item ? item : i)));
 
-  const addItem = useCallback(async (product, size, quantity) => {
-    const existing = itemsRef.current.find(i => i.productId === product.id && i.size === size);
+  const addItem = useCallback(async (product, size, quantity, color = '') => {
+    const existing = itemsRef.current.find(i => i.productId === product.id && i.size === size && i.color === color);
     const tempId = `temp-${Date.now()}`;
     const key = existing ? existing.id : tempId;
 
@@ -81,7 +81,8 @@ export default function useCart(notify) {
         productId: product.id,
         title: product.title,
         category: product.category,
-        color: product.color,
+        color,
+        colors: product.colors,
         sizes: product.sizes,
         stock: product.stock,
         size,
@@ -93,9 +94,9 @@ export default function useCart(notify) {
     }
 
     try {
-      const data = await track(key, () => addCartItem({ productId: product.id, size, quantity }));
+      const data = await track(key, () => addCartItem({ productId: product.id, size, quantity, ...(color ? { color } : {}) }));
       replaceItem(key, data.item);
-      notify('success', `«${product.title}» (${size}) добавлен в корзину`);
+      notify('success', `«${product.title}» (${[color, size].filter(Boolean).join(', ')}) добавлен в корзину`);
       return true;
     } catch (error) {
       setItems(prev => (existing
@@ -162,8 +163,11 @@ export default function useCart(notify) {
     return byProduct;
   }, [items]);
 
+  const count = useMemo(() => items.reduce((sum, i) => sum + i.quantity, 0), [items]);
+
   return {
     items,
+    count,
     inCart,
     status,
     loadError,

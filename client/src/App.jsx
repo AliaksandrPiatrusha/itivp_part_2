@@ -5,9 +5,11 @@ import useNotifications from './hooks/useNotifications';
 import AdminProductsPage from './pages/AdminProductsPage';
 import CartPage from './pages/CartPage';
 import CatalogPage from './pages/CatalogPage';
+import FavoritesPage from './pages/FavoritesPage';
 import LoginPage from './pages/LoginPage';
 import NotFoundPage from './pages/NotFoundPage';
 import OrdersPage from './pages/OrdersPage';
+import ProductPage from './pages/ProductPage';
 
 export default function App() {
   const { notifications, notify, dismiss } = useNotifications();
@@ -15,12 +17,14 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout notify={notify} notifications={notifications} onDismiss={dismiss} />}>
-        <Route index element={<CatalogPage notify={notify} />} />
+        <Route index element={<CatalogPage />} />
+        <Route path="products/:id" element={<ProductPage notify={notify} />} />
         <Route path="login" element={<LoginPage mode="login" />} />
         <Route path="register" element={<LoginPage mode="register" />} />
 
         <Route element={<RequireAuth />}>
           <Route path="cart" element={<CartPage notify={notify} />} />
+          <Route path="favorites" element={<FavoritesPage />} />
           <Route path="orders" element={<OrdersPage notify={notify} />} />
         </Route>
 
