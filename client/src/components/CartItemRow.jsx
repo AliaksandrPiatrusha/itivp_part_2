@@ -1,7 +1,7 @@
 import { memo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MAX_QUANTITY, categoryLabel, formatPrice } from '../data/catalog';
-import { colorHex } from '../data/colors';
+import { colorHex, photoOf } from '../data/colors';
 import validateItem from '../utils/validateItem';
 import ProductImage from './ProductImage';
 
@@ -52,7 +52,7 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
 
   const thumb = color => (
     <Link to={href} className="cart-thumb" tabIndex={-1} aria-hidden="true">
-      <ProductImage src={item.imageUrl} category={item.category} title={item.title} color={color} />
+      <ProductImage src={photoOf(item, color)} category={item.category} title={item.title} color={color} />
     </Link>
   );
 

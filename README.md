@@ -28,8 +28,10 @@
 запускаются одной командой `docker compose up --build`. Подробнее — раздел [Docker (лаб. №28)](#docker-лаб-28).
 
 В курсовой работе клиент оформлен как витрина магазина MyBasket: карточки товаров с фотографиями
-(файлы в `client/public/products`, источники и лицензия — в `CREDITS.md` там же; товар без фото
-показывается SVG-рисунком в выбранном цвете), рейтинг и отзывы, избранное, выбор цвета и размера,
+(файлы в `client/public/products`, источники и лицензия — в `CREDITS.md` там же). Для каждого цвета
+товара есть своё фото: при выборе цвета меняются фото в карточке, на странице товара, в корзине и
+в заказе. Администратор загружает основное фото и фото по цветам прямо из формы товара; товар без
+фото показывается SVG-рисунком в выбранном цвете. Рейтинг и отзывы, избранное, выбор цвета и размера,
 фильтры по категории, цвету, размеру и цене, сортировка по популярности, рейтингу, новизне и цене,
 страница товара `/products/:id`, админ-таблица товаров с постраничным выводом.
 
@@ -174,8 +176,8 @@ npm run dev
 
 - **Users** — пользователи (`email` (unique), `passwordHash` (bcrypt, 10 раундов), `role`: `user` | `admin`).
 - **Products** — каталог товаров (`title`, `category`, `sizes` (JSON), `colors` (JSON, до 10 цветов),
-  `description`, `imageUrl` (путь от корня сайта или ссылка http(s), до 500 символов), `price`, `stock`,
-  `discountPercent`).
+  `description`, `imageUrl` (путь от корня сайта или ссылка http(s), до 500 символов), `colorImages`
+  (JSON «цвет → фото», ключи только из `colors`), `price`, `stock`, `discountPercent`).
 - **CartItems** — позиции корзины пользователя (`userId`, `size`, `color`, `quantity`), уникальность
   `(userId, productId, size, color)`.
 - **Orders** — заказы (`userId`, данные покупателя, `status`, `total`), `belongsTo User`.
@@ -245,7 +247,11 @@ npm run dev
 товаров, подходящих под фильтры. `limit` — от 1 до 100. Без `limit` возвращается весь список
 (`limit: null`). Пример: `GET /api/products?limit=6&offset=6` — вторая страница по 6 товаров.
 
-Каждый товар содержит `colors`, `description`, `imageUrl`, средний `rating` (или `null`) и `reviewsCount`.
+Каждый товар содержит `colors`, `description`, `imageUrl`, `colorImages`, средний `rating` (или `null`)
+и `reviewsCount`. `colorImages` — объект `{ "чёрный": "/products/hoodie-basic--black.jpg" }`: цвет,
+которого нет в `colors`, или некорректная ссылка дают 400; для цвета без своего фото показывается
+`imageUrl`. В корзине у позиции есть `imageUrl` и `colorImages` товара, в заказе `imageUrl` — уже фото
+выбранного цвета.
 Сортировка `sort`: `popular` (по числу отзывов), `rating` (по средней оценке, товары без оценок
 в конце), `new`, `price_asc`, `price_desc`. Неизвестная сортировка, нечисловая или отрицательная
 цена и `minPrice > maxPrice` дают 400.
@@ -266,6 +272,17 @@ npm run dev
 | GET | `/api/favorites` | Товары из избранного (новые сверху) | auth | 200 | 401 |
 | POST | `/api/favorites` | Добавить `{ productId }` (если уже есть — 200) | auth | 201 | 400, 401, 404 |
 | DELETE | `/api/favorites/:productId` | Убрать из избранного | auth | 204 | 400, 401, 404 |
+
+### Загрузка фото
+
+| Метод | Маршрут | Назначение | Доступ | Успех | Ошибки |
+|---|---|---|---|---|---|
+| POST | `/api/uploads` | Загрузить фото: тело — сам файл, `Content-Type: image/jpeg`, `image/png` или `image/webp`, до 5 МБ. Ответ `{ url, size }` | admin | 201 | 401, 403, 413, 415 |
+| GET | `/api/uploads/:name` | Отдать загруженный файл | — | 200 | 404 |
+
+Тип файла проверяется по его первым байтам, а не только по заголовку, имя файла сервер генерирует сам
+(UUID). Полученный `url` записывается в `imageUrl` или `colorImages` товара. Файлы хранятся в каталоге
+`uploads/` (или `UPLOAD_DIR`), в Docker — в томе `uploads`.
 
 ### Корзина
 
@@ -639,7 +656,7 @@ docker compose down -v                # остановить и удалить �
 | `postgres` | `postgres:16-alpine` | — | том `pgdata`, healthcheck `pg_isready` |
 | `mongo` | `mongo:7` | — | том `mongodata`, healthcheck `ping` |
 | `migrate` | `Dockerfile` (цель `migrate`) | — | `sequelize-cli db:migrate` и `db:seed:all`, затем завершается |
-| `backend` | `Dockerfile` (цель `runtime`) | 5000 → 3000 | стартует после `service_healthy` баз и `service_completed_successfully` миграций |
+| `backend` | `Dockerfile` (цель `runtime`) | 5000 → 3000 | стартует после `service_healthy` баз и `service_completed_successfully` миграций; том `uploads` для загруженных фото |
 | `frontend` | `client/Dockerfile` | 80 → 80 | стартует, когда backend `healthy` |
 
 Дополнительные требования, которые реализованы:
@@ -742,6 +759,7 @@ MongoDB в публичном деплое не используется: маг
 | `CORS_ORIGIN` | нет | разрешённые адреса клиента через запятую; по умолчанию localhost на любом порту |
 | `DB_SSL` | нет | `false` отключает SSL к PostgreSQL в production (Docker, внутренняя сеть Render) |
 | `PORT` | нет | порт сервера, по умолчанию 3000; Render задаёт его сам |
+| `UPLOAD_DIR` | нет | каталог для фото, загруженных из админки; по умолчанию `uploads/` в корне проекта |
 | `NODE_ENV` | нет | `production` включает SSL к БД и учёт выполненных сидов |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | нет | администратор, которого создаёт сид; для публичного деплоя задайте свой пароль |
 | `DEMO_USER_EMAIL`, `DEMO_USER_PASSWORD` | нет | тестовый покупатель, которого создаёт сид |

@@ -83,6 +83,8 @@ export default function useCart(notify) {
         category: product.category,
         color,
         colors: product.colors,
+        imageUrl: product.imageUrl,
+        colorImages: product.colorImages,
         sizes: product.sizes,
         stock: product.stock,
         size,

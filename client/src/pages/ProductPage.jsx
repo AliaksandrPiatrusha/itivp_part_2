@@ -7,6 +7,7 @@ import ProductImage from '../components/ProductImage';
 import Reviews from '../components/Reviews';
 import Stars from '../components/Stars';
 import { useShop } from '../context/shopContext';
+import { photoOf } from '../data/colors';
 import { MAX_QUANTITY, categoryLabel, defaultSize, formatPrice, formatRating, pluralReviews } from '../data/catalog';
 import { useSocketEvent } from '../realtime/context';
 
@@ -81,7 +82,7 @@ function ProductView({ product, notify, initialColor }) {
 
       <div className="product-layout">
         <div className="gallery">
-          {product.colors.length > 1 && !product.imageUrl && (
+          {product.colors.length > 1 && (
             <div className="gallery-thumbs" role="radiogroup" aria-label="Фото по цветам">
               {product.colors.map(c => (
                 <button
@@ -93,15 +94,15 @@ function ProductView({ product, notify, initialColor }) {
                   className={`gallery-thumb ${color === c ? 'active' : ''}`}
                   onClick={() => pickColor(c)}
                 >
-                  <ProductImage category={product.category} title={product.title} color={c} />
+                  <ProductImage src={photoOf(product, c)} category={product.category} title={product.title} color={c} />
                 </button>
               ))}
             </div>
           )}
           <div className="gallery-main">
-            <ProductImage src={product.imageUrl} category={product.category} title={product.title} color={color} />
-            {product.imageUrl && product.colors.length > 1 && (
-              <p className="photo-note">На фото цвет «{product.colors[0]}»{color && color !== product.colors[0] ? `, выбран «${color}»` : ''}</p>
+            <ProductImage src={photoOf(product, color)} category={product.category} title={product.title} color={color} />
+            {product.imageUrl && color && color !== product.colors[0] && !product.colorImages?.[color] && (
+              <p className="photo-note">Фото в цвете «{color}» пока нет, на фото — «{product.colors[0]}»</p>
             )}
           </div>
         </div>

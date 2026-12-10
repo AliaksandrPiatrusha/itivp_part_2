@@ -68,3 +68,7 @@ export const shadesOf = name => {
     isLight: light
   };
 };
+
+export const photoOf = (product, color) => (color && product?.colorImages?.[color]) || product?.imageUrl || '';
+
+export const IMAGE_URL_RE = /^(\/[\w\-./]+|https?:\/\/\S+)$/i;

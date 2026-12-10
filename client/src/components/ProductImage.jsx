@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { mix, shadesOf } from '../data/colors';
+import { mediaUrl } from '../api';
 
 const variantOf = (category, title = '') => {
   const t = title.toLowerCase();
@@ -234,7 +235,7 @@ export default function ProductImage({ src, ...props }) {
     return (
       <img
         className={`product-image product-photo ${props.className ?? ''}`}
-        src={src}
+        src={mediaUrl(src)}
         alt={props.title}
         loading="lazy"
         decoding="async"

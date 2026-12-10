@@ -1,6 +1,7 @@
 import { memo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useShop } from '../context/shopContext';
+import { photoOf } from '../data/colors';
 import { categoryLabel, formatPrice, formatRating, pluralReviews } from '../data/catalog';
 import ColorSwatches from './ColorSwatches';
 import Icon from './Icon';
@@ -61,7 +62,7 @@ function ProductCard({ product, preferColor }) {
   return (
     <article className="product-card" aria-label={product.title}>
       <Link to={href} className="product-card-media">
-        <ProductImage src={product.imageUrl} category={product.category} title={product.title} color={color} />
+        <ProductImage src={photoOf(product, color)} category={product.category} title={product.title} color={color} />
         {product.stock < 1 && <span className="ribbon">Нет в наличии</span>}
         {product.stock > 0 && product.stock <= 5 && <span className="ribbon ribbon-warn">Осталось {product.stock}</span>}
       </Link>

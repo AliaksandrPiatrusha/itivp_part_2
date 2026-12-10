@@ -17,6 +17,7 @@ module.exports = (sequelize, DataTypes) => {
     colors: { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
     description: { type: DataTypes.TEXT, allowNull: false, defaultValue: '' },
     imageUrl: { type: DataTypes.STRING(500), allowNull: false, defaultValue: '' },
+    colorImages: { type: DataTypes.JSON, allowNull: false, defaultValue: {} },
     price: {
       type: DataTypes.DECIMAL(10, 2),
       allowNull: false,

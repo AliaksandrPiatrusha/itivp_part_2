@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createProduct, deleteProduct, fetchProducts, getErrorMessage, isCanceled, updateProduct } from '../api';
+import PhotoField from '../components/PhotoField';
 import ProductImage from '../components/ProductImage';
 import { CATEGORIES, categoryLabel, formatPrice, formatRating } from '../data/catalog';
-import { PALETTE, colorHex } from '../data/colors';
+import { IMAGE_URL_RE, PALETTE, colorHex, photoOf } from '../data/colors';
 import useDebounce from '../hooks/useDebounce';
 
 const PAGE_SIZE = 10;
 const MAX_COLORS = 10;
-const IMAGE_URL_RE = /^(\/[\w\-./]+|https?:\/\/\S+)$/i;
+const PHOTO_ERROR = 'путь вида /products/foto.jpg или ссылка http(s)://';
 
 const EMPTY_FORM = {
   title: '',
@@ -17,6 +18,7 @@ const EMPTY_FORM = {
   colors: '',
   description: '',
   imageUrl: '',
+  colorImages: {},
   price: '',
   stock: '0',
   discountPercent: '0'
@@ -29,6 +31,7 @@ const toForm = product => ({
   colors: product.colors.join(', '),
   description: product.description || '',
   imageUrl: product.imageUrl || '',
+  colorImages: { ...product.colorImages },
   price: String(product.price),
   stock: String(product.stock),
   discountPercent: String(product.discountPercent ?? 0)
@@ -53,13 +56,19 @@ const parseForm = form => {
   if (new Set(colors).size !== colors.length) return { error: 'Цвета не должны повторяться' };
   if (colors.some(c => c.length > 30)) return { error: 'Название цвета не длиннее 30 символов' };
   if (description.length > 2000) return { error: 'Описание не длиннее 2000 символов' };
-  if (imageUrl && !IMAGE_URL_RE.test(imageUrl)) return { error: 'Фото: путь вида /products/foto.jpg или ссылка http(s)://' };
+  if (imageUrl && !IMAGE_URL_RE.test(imageUrl)) return { error: `Основное фото: ${PHOTO_ERROR}` };
+  const colorImages = {};
+  for (const color of colors) {
+    const url = (form.colorImages[color] || '').trim();
+    if (url && !IMAGE_URL_RE.test(url)) return { error: `Фото цвета «${color}»: ${PHOTO_ERROR}` };
+    if (url) colorImages[color] = url;
+  }
   if (!Number.isFinite(price) || price <= 0) return { error: 'Цена должна быть положительным числом' };
   if (!Number.isInteger(stock) || stock < 0) return { error: 'Остаток должен быть целым неотрицательным числом' };
   if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
     return { error: 'Скидка должна быть целым числом от 0 до 100' };
   }
-  return { data: { title, category: form.category, sizes, colors, description, imageUrl, price, stock, discountPercent } };
+  return { data: { title, category: form.category, sizes, colors, description, imageUrl, colorImages, price, stock, discountPercent } };
 };
 
 export default function AdminProductsPage({ notify }) {
@@ -118,6 +127,9 @@ export default function AdminProductsPage({ notify }) {
   };
 
   const handleChange = e => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const setImageUrl = value => setForm(prev => ({ ...prev, imageUrl: value }));
+  const setColorImage = (color, value) =>
+    setForm(prev => ({ ...prev, colorImages: { ...prev.colorImages, [color]: value } }));
 
   const addColor = color => {
     const list = splitList(form.colors);
@@ -224,7 +236,7 @@ export default function AdminProductsPage({ notify }) {
                     <td>
                       <div className="admin-product">
                         <Link to={`/products/${product.id}`} className="admin-thumb" aria-hidden="true" tabIndex={-1}>
-                          <ProductImage src={product.imageUrl} category={product.category} title={product.title} color={product.colors[0]} />
+                          <ProductImage src={photoOf(product, product.colors[0])} category={product.category} title={product.title} color={product.colors[0]} />
                         </Link>
                         <div>
                           <Link to={`/products/${product.id}`} className="plain-link"><strong>{product.title}</strong></Link>
@@ -288,9 +300,6 @@ export default function AdminProductsPage({ notify }) {
             <h2>{editingId ? `Товар №${editingId}` : 'Новый товар'}</h2>
             {editingId && <button type="button" className="link" onClick={startCreate}>Отмена</button>}
           </div>
-          <div className="form-preview">
-            <ProductImage src={IMAGE_URL_RE.test(form.imageUrl.trim()) ? form.imageUrl.trim() : ''} category={form.category} title={form.title} color={previewColors[0]} />
-          </div>
           <label className="field">Название
             <input name="title" value={form.title} onChange={handleChange} maxLength={120} required />
           </label>
@@ -320,9 +329,32 @@ export default function AdminProductsPage({ notify }) {
           <label className="field">Описание
             <textarea name="description" value={form.description} onChange={handleChange} rows={4} maxLength={2000} />
           </label>
-          <label className="field">Фото: путь или ссылка
-            <input name="imageUrl" value={form.imageUrl} onChange={handleChange} maxLength={500} placeholder="/products/hoodie-basic.jpg" />
-          </label>
+          <fieldset className="photo-fieldset">
+            <legend>Фотографии</legend>
+            <PhotoField
+              label={previewColors[0] ? `Основное фото (цвет «${previewColors[0]}»)` : 'Основное фото'}
+              value={form.imageUrl}
+              onChange={setImageUrl}
+              category={form.category}
+              title={form.title}
+              color={previewColors[0]}
+            />
+            {previewColors.length > 1 && (
+              <p className="muted small">Для остальных цветов можно загрузить своё фото, иначе покупатель увидит основное.</p>
+            )}
+            {previewColors.slice(1).map(color => (
+              <PhotoField
+                key={color}
+                compact
+                label={`Цвет «${color}»`}
+                value={form.colorImages[color] || ''}
+                onChange={value => setColorImage(color, value)}
+                category={form.category}
+                title={form.title}
+                color={color}
+              />
+            ))}
+          </fieldset>
           <div className="form-row">
             <label className="field">Цена, BYN
               <input name="price" type="number" min="0.01" step="0.01" value={form.price} onChange={handleChange} required />

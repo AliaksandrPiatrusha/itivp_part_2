@@ -80,6 +80,12 @@ export const createProduct = product => api.post('/products', product).then(unwr
 export const updateProduct = (id, product) => api.put(`/products/${id}`, product).then(unwrap);
 export const deleteProduct = id => api.delete(`/products/${id}`);
 
+export const UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const UPLOAD_MAX_SIZE = 5 * 1024 * 1024;
+
+export const uploadImage = file =>
+  api.post('/uploads', file, { headers: { 'Content-Type': file.type }, timeout: 60000 }).then(unwrap);
+
 
 export const fetchCart = signal => api.get('/cart', { signal }).then(unwrap);
 export const addCartItem = item => api.post('/cart/items', item).then(unwrap);
@@ -99,6 +105,11 @@ export const deleteOrder = id => api.delete(`/orders/${id}`);
 // baseURL может быть относительным (/api в Docker за nginx) — тогда сокет идёт на тот же домен
 export const SOCKET_URL = import.meta.env.VITE_SOCKET_URL
   || new URL(api.defaults.baseURL, window.location.origin).origin;
+
+
+const API_ORIGIN = new URL(api.defaults.baseURL, window.location.origin).origin;
+
+export const mediaUrl = url => (url && url.startsWith('/api/') ? `${API_ORIGIN}${url}` : url);
 
 
 export const isCanceled = error => axios.isCancel(error);

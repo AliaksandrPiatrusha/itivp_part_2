@@ -29,6 +29,8 @@ ENV NODE_ENV=production \
     PORT=3000
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY . .
+# Каталог для фото, загруженных из админки (в docker-compose на нём том uploads)
+RUN mkdir -p /app/uploads && chown node:node /app/uploads
 # Не запускаем приложение от root
 USER node
 EXPOSE 3000

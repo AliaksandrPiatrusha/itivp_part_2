@@ -73,7 +73,7 @@ describe('Валидаторы', () => {
 
   test('validateProduct нормализует товар и задаёт значения по умолчанию', () => {
     expect(v.validateProduct({ title: ' Худи ', category: 'hoodies', sizes: [' M '], price: 10.555 })).toEqual({
-      title: 'Худи', category: 'hoodies', sizes: ['M'], colors: [], description: '', imageUrl: '', price: 10.56, stock: 0, discountPercent: 0
+      title: 'Худи', category: 'hoodies', sizes: ['M'], colors: [], description: '', imageUrl: '', colorImages: {}, price: 10.56, stock: 0, discountPercent: 0
     });
     const base = { title: 'Х', category: 'c', sizes: ['M'], price: 1 };
     expect(v.validateProduct({ ...base, imageUrl: ' /products/hoodie-basic.jpg ' }).imageUrl).toBe('/products/hoodie-basic.jpg');

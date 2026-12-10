@@ -67,12 +67,29 @@ const requireEmail = value => {
 const MAX_PRICE = 99999999;
 const IMAGE_URL_RE = /^(\/[\w\-./]+|https?:\/\/[^\s]+)$/i;
 
-const optionalImageUrl = value => {
-  const url = optionalString(value, 'imageUrl', 500);
+const optionalImageUrl = (value, field = 'imageUrl') => {
+  const url = optionalString(value, field, 500);
   if (url && !IMAGE_URL_RE.test(url)) {
-    throw ApiError.badRequest('Поле imageUrl должно быть путём от корня сайта (/products/foto.jpg) или ссылкой http(s)://');
+    throw ApiError.badRequest(`Поле ${field} должно быть путём от корня сайта (/products/foto.jpg) или ссылкой http(s)://`);
   }
   return url;
+};
+
+const validateColorImages = (value, colors) => {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw ApiError.badRequest('Поле colorImages должно быть объектом «цвет → фото»');
+  }
+  const result = {};
+  for (const [key, url] of Object.entries(value)) {
+    const color = key.trim().toLowerCase();
+    if (!colors.includes(color)) {
+      throw ApiError.badRequest(`В colorImages указан цвет «${key}», которого нет в поле colors`);
+    }
+    const normalized = optionalImageUrl(url, `colorImages.${color}`);
+    if (normalized) result[color] = normalized;
+  }
+  return result;
 };
 
 const validateProduct = body => {
@@ -111,6 +128,7 @@ const validateProduct = body => {
     colors: normalizedColors,
     description: optionalString(body.description, 'description', 2000),
     imageUrl: optionalImageUrl(body.imageUrl),
+    colorImages: validateColorImages(body.colorImages, normalizedColors),
     price: Math.round(price * 100) / 100,
     stock: stock ?? 0,
     discountPercent: discountPercent ?? 0
