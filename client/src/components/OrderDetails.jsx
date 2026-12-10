@@ -85,7 +85,7 @@ export default function OrderDetails({ orderId, latest, isAdmin, onSave, onDelet
         {order.items.map(item => (
           <li key={item.id}>
             <span className="order-thumb" aria-hidden="true">
-              <ProductImage category={item.category} title={item.title} color={item.color} />
+              <ProductImage src={item.imageUrl} category={item.category} title={item.title} color={item.color} />
             </span>
             <span className="order-item-text">
               {item.title}

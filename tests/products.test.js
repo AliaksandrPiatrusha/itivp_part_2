@@ -8,6 +8,7 @@ const product = {
   sizes: ['M', 'L'],
   colors: ['серый', 'чёрный'],
   description: 'Тёплое худи из футера',
+  imageUrl: '/products/hoodie-basic.jpg',
   price: 79.9,
   stock: 7,
   discountPercent: 10
@@ -35,6 +36,13 @@ describe('Товары: полный CRUD администратором', () =>
     const res = await api().get(`/api/products/${id}`);
     expect(res.status).toBe(200);
     expect(res.body.data.title).toBe(product.title);
+    expect(res.body.data.imageUrl).toBe('/products/hoodie-basic.jpg');
+  });
+
+  test('POST /api/products отклоняет некорректную ссылку на фото', async () => {
+    const res = await api().post('/api/products').set(bearer(tokens.adminToken)).send({ ...product, imageUrl: 'javascript:alert(1)' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toMatch(/imageUrl/);
   });
 
   test('GET /api/products возвращает список с пагинацией и поиском', async () => {

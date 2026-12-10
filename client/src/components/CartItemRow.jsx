@@ -52,7 +52,7 @@ function CartItemRow({ item, isEditing, isPending, maxQuantity, onStartEdit, onC
 
   const thumb = color => (
     <Link to={href} className="cart-thumb" tabIndex={-1} aria-hidden="true">
-      <ProductImage category={item.category} title={item.title} color={color} />
+      <ProductImage src={item.imageUrl} category={item.category} title={item.title} color={color} />
     </Link>
   );
 

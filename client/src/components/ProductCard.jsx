@@ -61,7 +61,7 @@ function ProductCard({ product, preferColor }) {
   return (
     <article className="product-card" aria-label={product.title}>
       <Link to={href} className="product-card-media">
-        <ProductImage category={product.category} title={product.title} color={color} />
+        <ProductImage src={product.imageUrl} category={product.category} title={product.title} color={color} />
         {product.stock < 1 && <span className="ribbon">Нет в наличии</span>}
         {product.stock > 0 && product.stock <= 5 && <span className="ribbon ribbon-warn">Осталось {product.stock}</span>}
       </Link>

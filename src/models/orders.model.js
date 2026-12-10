@@ -7,7 +7,7 @@ const STATUSES = Order.STATUSES;
 const itemsInclude = {
   model: OrderItem,
   as: 'items',
-  include: [{ model: Product, as: 'product', attributes: ['category'] }]
+  include: [{ model: Product, as: 'product', attributes: ['category', 'imageUrl'] }]
 };
 
 const calcTotal = items =>
@@ -34,6 +34,7 @@ const toDTO = order => {
       size: i.size,
       color: i.color,
       category: i.product?.category ?? null,
+      imageUrl: i.product?.imageUrl ?? '',
       price: Number(i.price),
       quantity: i.quantity
     })),

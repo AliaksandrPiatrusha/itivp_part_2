@@ -8,6 +8,7 @@ import useDebounce from '../hooks/useDebounce';
 
 const PAGE_SIZE = 10;
 const MAX_COLORS = 10;
+const IMAGE_URL_RE = /^(\/[\w\-./]+|https?:\/\/\S+)$/i;
 
 const EMPTY_FORM = {
   title: '',
@@ -15,6 +16,7 @@ const EMPTY_FORM = {
   sizes: '',
   colors: '',
   description: '',
+  imageUrl: '',
   price: '',
   stock: '0',
   discountPercent: '0'
@@ -26,6 +28,7 @@ const toForm = product => ({
   sizes: product.sizes.join(', '),
   colors: product.colors.join(', '),
   description: product.description || '',
+  imageUrl: product.imageUrl || '',
   price: String(product.price),
   stock: String(product.stock),
   discountPercent: String(product.discountPercent ?? 0)
@@ -38,6 +41,7 @@ const parseForm = form => {
   const sizes = splitList(form.sizes);
   const colors = splitList(form.colors.toLowerCase());
   const description = form.description.trim();
+  const imageUrl = form.imageUrl.trim();
   const price = Number(form.price);
   const stock = Number(form.stock);
   const discountPercent = Number(form.discountPercent);
@@ -49,12 +53,13 @@ const parseForm = form => {
   if (new Set(colors).size !== colors.length) return { error: 'Цвета не должны повторяться' };
   if (colors.some(c => c.length > 30)) return { error: 'Название цвета не длиннее 30 символов' };
   if (description.length > 2000) return { error: 'Описание не длиннее 2000 символов' };
+  if (imageUrl && !IMAGE_URL_RE.test(imageUrl)) return { error: 'Фото: путь вида /products/foto.jpg или ссылка http(s)://' };
   if (!Number.isFinite(price) || price <= 0) return { error: 'Цена должна быть положительным числом' };
   if (!Number.isInteger(stock) || stock < 0) return { error: 'Остаток должен быть целым неотрицательным числом' };
   if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > 100) {
     return { error: 'Скидка должна быть целым числом от 0 до 100' };
   }
-  return { data: { title, category: form.category, sizes, colors, description, price, stock, discountPercent } };
+  return { data: { title, category: form.category, sizes, colors, description, imageUrl, price, stock, discountPercent } };
 };
 
 export default function AdminProductsPage({ notify }) {
@@ -219,7 +224,7 @@ export default function AdminProductsPage({ notify }) {
                     <td>
                       <div className="admin-product">
                         <Link to={`/products/${product.id}`} className="admin-thumb" aria-hidden="true" tabIndex={-1}>
-                          <ProductImage category={product.category} title={product.title} color={product.colors[0]} />
+                          <ProductImage src={product.imageUrl} category={product.category} title={product.title} color={product.colors[0]} />
                         </Link>
                         <div>
                           <Link to={`/products/${product.id}`} className="plain-link"><strong>{product.title}</strong></Link>
@@ -284,7 +289,7 @@ export default function AdminProductsPage({ notify }) {
             {editingId && <button type="button" className="link" onClick={startCreate}>Отмена</button>}
           </div>
           <div className="form-preview">
-            <ProductImage category={form.category} title={form.title} color={previewColors[0]} />
+            <ProductImage src={IMAGE_URL_RE.test(form.imageUrl.trim()) ? form.imageUrl.trim() : ''} category={form.category} title={form.title} color={previewColors[0]} />
           </div>
           <label className="field">Название
             <input name="title" value={form.title} onChange={handleChange} maxLength={120} required />
@@ -314,6 +319,9 @@ export default function AdminProductsPage({ notify }) {
           </div>
           <label className="field">Описание
             <textarea name="description" value={form.description} onChange={handleChange} rows={4} maxLength={2000} />
+          </label>
+          <label className="field">Фото: путь или ссылка
+            <input name="imageUrl" value={form.imageUrl} onChange={handleChange} maxLength={500} placeholder="/products/hoodie-basic.jpg" />
           </label>
           <div className="form-row">
             <label className="field">Цена, BYN

@@ -73,8 +73,15 @@ describe('Валидаторы', () => {
 
   test('validateProduct нормализует товар и задаёт значения по умолчанию', () => {
     expect(v.validateProduct({ title: ' Худи ', category: 'hoodies', sizes: [' M '], price: 10.555 })).toEqual({
-      title: 'Худи', category: 'hoodies', sizes: ['M'], colors: [], description: '', price: 10.56, stock: 0, discountPercent: 0
+      title: 'Худи', category: 'hoodies', sizes: ['M'], colors: [], description: '', imageUrl: '', price: 10.56, stock: 0, discountPercent: 0
     });
+    const base = { title: 'Х', category: 'c', sizes: ['M'], price: 1 };
+    expect(v.validateProduct({ ...base, imageUrl: ' /products/hoodie-basic.jpg ' }).imageUrl).toBe('/products/hoodie-basic.jpg');
+    expect(v.validateProduct({ ...base, imageUrl: 'https://images.pexels.com/photos/1/a.jpeg?w=800' }).imageUrl).toMatch(/^https:/);
+    expectApiError(() => v.validateProduct({ ...base, imageUrl: 'javascript:alert(1)' }));
+    expectApiError(() => v.validateProduct({ ...base, imageUrl: 'photo.jpg' }));
+    expectApiError(() => v.validateProduct({ ...base, imageUrl: '/' + 'a'.repeat(500) }));
+    expectApiError(() => v.validateProduct({ ...base, imageUrl: 42 }));
     expect(v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], colors: [' Чёрный ', 'белый'], price: 1 }).colors).toEqual(['чёрный', 'белый']);
     expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], colors: 'чёрный', price: 1 }));
     expectApiError(() => v.validateProduct({ title: 'Х', category: 'c', sizes: ['M'], colors: new Array(11).fill('x').map((x, i) => x + i), price: 1 }));

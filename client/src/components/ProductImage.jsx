@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { mix, shadesOf } from '../data/colors';
 
 const variantOf = (category, title = '') => {
@@ -228,7 +228,24 @@ function Shoe({ variant, c, sheen }) {
   );
 }
 
-export default function ProductImage({ category, title = '', color, className = '' }) {
+export default function ProductImage({ src, ...props }) {
+  const [failed, setFailed] = useState(null);
+  if (src && failed !== src) {
+    return (
+      <img
+        className={`product-image product-photo ${props.className ?? ''}`}
+        src={src}
+        alt={props.title}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(src)}
+      />
+    );
+  }
+  return <ProductDrawing {...props} />;
+}
+
+function ProductDrawing({ category, title = '', color, className = '' }) {
   const uid = useId().replace(/:/g, '');
   const sheen = `${uid}-sheen`;
   const c = shadesOf(color);

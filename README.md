@@ -27,8 +27,9 @@
 В лаб. №28 приложение упаковано в Docker-контейнеры: backend, frontend (nginx), PostgreSQL и MongoDB
 запускаются одной командой `docker compose up --build`. Подробнее — раздел [Docker (лаб. №28)](#docker-лаб-28).
 
-В курсовой работе клиент оформлен как витрина маркетплейса MyBasket: карточки товаров с иллюстрациями
-(SVG, перекрашиваются под выбранный цвет), рейтинг и отзывы, избранное, выбор цвета и размера,
+В курсовой работе клиент оформлен как витрина магазина MyBasket: карточки товаров с фотографиями
+(файлы в `client/public/products`, источники и лицензия — в `CREDITS.md` там же; товар без фото
+показывается SVG-рисунком в выбранном цвете), рейтинг и отзывы, избранное, выбор цвета и размера,
 фильтры по категории, цвету, размеру и цене, сортировка по популярности, рейтингу, новизне и цене,
 страница товара `/products/:id`, админ-таблица товаров с постраничным выводом.
 
@@ -173,7 +174,8 @@ npm run dev
 
 - **Users** — пользователи (`email` (unique), `passwordHash` (bcrypt, 10 раундов), `role`: `user` | `admin`).
 - **Products** — каталог товаров (`title`, `category`, `sizes` (JSON), `colors` (JSON, до 10 цветов),
-  `description`, `price`, `stock`, `discountPercent`).
+  `description`, `imageUrl` (путь от корня сайта или ссылка http(s), до 500 символов), `price`, `stock`,
+  `discountPercent`).
 - **CartItems** — позиции корзины пользователя (`userId`, `size`, `color`, `quantity`), уникальность
   `(userId, productId, size, color)`.
 - **Orders** — заказы (`userId`, данные покупателя, `status`, `total`), `belongsTo User`.
@@ -243,7 +245,7 @@ npm run dev
 товаров, подходящих под фильтры. `limit` — от 1 до 100. Без `limit` возвращается весь список
 (`limit: null`). Пример: `GET /api/products?limit=6&offset=6` — вторая страница по 6 товаров.
 
-Каждый товар содержит `colors`, `description`, средний `rating` (или `null`) и `reviewsCount`.
+Каждый товар содержит `colors`, `description`, `imageUrl`, средний `rating` (или `null`) и `reviewsCount`.
 Сортировка `sort`: `popular` (по числу отзывов), `rating` (по средней оценке, товары без оценок
 в конце), `new`, `price_asc`, `price_desc`. Неизвестная сортировка, нечисловая или отрицательная
 цена и `minPrice > maxPrice` дают 400.

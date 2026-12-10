@@ -19,6 +19,7 @@ const toDTO = item => ({
   category: item.product ? item.product.category : null,
   color: item.color,
   colors: item.product ? item.product.colors : [],
+  imageUrl: item.product ? item.product.imageUrl : '',
   sizes: item.product ? item.product.sizes : [item.size],
   stock: item.product ? item.product.stock : null,
   size: item.size,

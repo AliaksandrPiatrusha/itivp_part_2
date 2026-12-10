@@ -53,7 +53,7 @@ export default function OrdersPage({ notify }) {
             <div className="order-thumbs" aria-label={`Товаров в заказе: ${order.items.length}`}>
               {order.items.slice(0, 5).map(item => (
                 <span key={item.id} className="order-thumb" title={`${item.title}${item.color ? `, ${item.color}` : ''}, ${item.size}`}>
-                  <ProductImage category={item.category} title={item.title} color={item.color} />
+                  <ProductImage src={item.imageUrl} category={item.category} title={item.title} color={item.color} />
                 </span>
               ))}
               {order.items.length > 5 && <span className="order-thumb order-thumb-more">+{order.items.length - 5}</span>}
